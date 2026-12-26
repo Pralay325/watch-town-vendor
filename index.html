@@ -3,27 +3,31 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Watch Town Vendor</title>
+  <title>Watch Town Vendor - Layout Check</title>
   <style>
     body {
       margin: 0;
-      font-family: system-ui, -apple-system, sans-serif;
       background: #141824;
       color: #f4f6fb;
-      display: grid;
-      place-items: center;
-      min-height: 100vh;
+      font-family: system-ui, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      padding: 16px;
     }
-    .card {
-      max-width: 680px;
-      padding: 28px;
-      border-radius: 14px;
-      background: #1e2436;
+    canvas {
+      max-width: 100%;
+      height: auto;
+      border-radius: 12px;
       border: 1px solid #323b57;
     }
+    .controls {
+      display: flex;
+      gap: 12px;
+    }
     button {
-      margin-top: 16px;
-      padding: 10px 18px;
+      padding: 10px 20px;
       border: 0;
       border-radius: 8px;
       background: #e2b857;
@@ -34,25 +38,11 @@
   </style>
 </head>
 <body>
-  <main class="card">
-    <h1>Watch Town Vendor</h1>
-    <p id="scene-text">
-      Morning chimes echo across Watch Town. You open your brass stall and wind the first pocket watch.
-    </p>
-    <button id="next-btn" type="button">Next Clue</button>
-  </main>
-
-  <script>
-    const clues = [
-      "Morning chimes echo across Watch Town. You open your brass stall and wind the first pocket watch.",
-      "A customer leaves a ticking locket whose hands stop at 3:15—pointing toward the Clocktower Gate."
-    ];
-    let idx = 0;
-    const textEl = document.getElementById("scene-text");
-    document.getElementById("next-btn").addEventListener("click", () => {
-      idx = (idx + 1) % clues.length;
-      textEl.textContent = clues[idx];
-    });
-  </script>
+  <canvas id="scene-canvas" width="1000" height="460"></canvas>
+  <div class="controls">
+    <button id="move-left" type="button">Move Left</button>
+    <button id="move-right" type="button">Move Right</button>
+  </div>
+  <script src="scene1-layout.js"></script>
 </body>
 </html>
