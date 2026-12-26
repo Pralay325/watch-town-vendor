@@ -5,7 +5,6 @@
 
   const W = canvas.width;
   const H = canvas.height;
-  // Keep floor height practically as settled
   const FLOOR_Y = H - 8;
 
   // Soft cotton-like clouds
@@ -31,8 +30,8 @@
   const vendor = {
     x: 200,
     y: FLOOR_Y,
-    dir: 1,         // 1 = right, -1 = left
-    turnProgress: 1, // 0 -> 1 smooth flip when direction changes
+    dir: 1,
+    turnProgress: 1,
     speed: 2.3,
     stepPhase: 0,
     movingLeft: false,
@@ -205,7 +204,6 @@
       ctx.stroke();
     }
 
-    // Hanging colorful paper leaves along the front eave (extra visible on leftmost hut)
     const count = hut.hasBalloons ? 9 : 7;
     for (let i = 0; i < count; i++) {
       const lx = 2 + (i * (hut.w - 4)) / (count - 1);
@@ -227,7 +225,6 @@
       ctx.fill();
     }
 
-    // Balloons tied on the leftmost hut roof corner
     if (hut.hasBalloons) {
       const balloons = [
         { ox: -4, oy: -hut.h - 46, r: 9, color: "#e63946", sway: 0.4 },
@@ -249,7 +246,6 @@
         ctx.ellipse(bx, by, bl.r * 0.88, bl.r * 1.08, 0, 0, Math.PI * 2);
         ctx.fill();
 
-        // Tiny highlight
         ctx.fillStyle = "rgba(255,255,255,0.45)";
         ctx.beginPath();
         ctx.arc(bx - bl.r * 0.28, by - bl.r * 0.32, bl.r * 0.22, 0, Math.PI * 2);
@@ -270,7 +266,6 @@
   function drawVendor() {
     const swing = Math.sin(vendor.stepPhase) * 7;
     const isMoving = vendor.movingLeft || vendor.movingRight;
-    // Ease through a 3/4 turn so the whole body & both bags visibly rotate left/right
     const eased = 0.22 + 0.78 * vendor.turnProgress;
     const dirSign = vendor.dir * (vendor.turnProgress < 0.35 ? -1 : 1);
     const scaleX = dirSign * Math.max(0.28, Math.abs(Math.cos((1 - eased) * Math.PI * 0.5)));
@@ -278,7 +273,6 @@
     ctx.save();
     ctx.translate(vendor.x, vendor.y);
 
-    // Shadow
     ctx.fillStyle = "rgba(20, 16, 12, 0.22)";
     ctx.beginPath();
     ctx.ellipse(0, 1, 36, 4, 0, 0, Math.PI * 2);
@@ -286,7 +280,7 @@
 
     ctx.scale(scaleX, 1);
 
-    // Back shoulder bag (drawn behind torso)
+    // Back shoulder bag
     ctx.strokeStyle = "#4a2c18";
     ctx.lineWidth = 3;
     ctx.beginPath();
@@ -310,7 +304,7 @@
     ctx.fillStyle = "#d99b38";
     ctx.fillRect(-16, -78, 32, 44);
 
-    // Front shoulder bag & strap (clearly on the facing side)
+    // Front shoulder bag & strap
     ctx.strokeStyle = "#3d2211";
     ctx.lineWidth = 3.2;
     ctx.beginPath();
@@ -356,7 +350,7 @@
     ctx.fillStyle = "#f3d06b";
     ctx.fillRect(-15, -104, 30, 4);
 
-    // Face features oriented toward facing direction
+    // Face features
     ctx.fillStyle = "#1f1916";
     ctx.beginPath();
     ctx.arc(2, -94, 1.8, 0, Math.PI * 2);
@@ -392,6 +386,64 @@
     ctx.arc(5, -84, 3.2, 0.1 * Math.PI, 0.85 * Math.PI);
     ctx.stroke();
 
+    ctx.restore();
+  }
+
+  // Pull watch/item from front bag, show above vendor, then store into back bag
+  function drawShowcaseItem() {
+    const demo = window.__vendorDemo;
+    if (!demo || !demo.active || demo.stage === "idle") return;
+
+    const label = demo.items[demo.index % demo.items.length];
+    let itemX = vendor.x + vendor.dir * 32;
+    let itemY = vendor.y - 52;
+
+    if (demo.stage === "pull") {
+      itemY = vendor.y - 72;
+    } else if (demo.stage === "show") {
+      itemX = vendor.x + vendor.dir * 12;
+      itemY = vendor.y - 112;
+    } else if (demo.stage === "store") {
+      itemX = vendor.x - vendor.dir * 36;
+      itemY = vendor.y - 52;
+    }
+
+    ctx.save();
+    // Pocket watch / brass item
+    ctx.fillStyle = "#f7d060";
+    ctx.strokeStyle = "#4a2c18";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(itemX, itemY, 9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Small watch hands
+    ctx.strokeStyle = "#1f1916";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(itemX, itemY);
+    ctx.lineTo(itemX, itemY - 4);
+    ctx.moveTo(itemX, itemY);
+    ctx.lineTo(itemX + 3, itemY + 1);
+    ctx.stroke();
+
+    // Item label pill above vendor
+    ctx.font = "bold 12px system-ui, sans-serif";
+    const textW = ctx.measureText(label).width;
+    const pillW = textW + 18;
+    const pillX = vendor.x - pillW / 2;
+    const pillY = vendor.y - 148;
+
+    ctx.fillStyle = "rgba(20, 24, 36, 0.85)";
+    ctx.beginPath();
+    ctx.roundRect(pillX, pillY, pillW, 22, 6);
+    ctx.fill();
+
+    ctx.fillStyle = "#ffe066";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(label, vendor.x, pillY + 11);
     ctx.restore();
   }
 
@@ -487,7 +539,27 @@
     vendor.turnProgress = Math.min(1, vendor.turnProgress + 0.12);
     vendor.stepPhase = moved ? vendor.stepPhase + 0.26 : 0;
 
-    for (const c of customers) {
+    // Crowd gather mode driven by scene1-demo.js
+    const demo = window.__vendorDemo;
+    const slots = [-125, -68, 68, 125];
+
+    customers.forEach((c, idx) => {
+      if (demo && demo.active) {
+        const targetX = Math.max(60, Math.min(W - 60, vendor.x + slots[idx]));
+        const diff = targetX - c.x;
+        if (Math.abs(diff) > 4) {
+          c.state = "walk";
+          c.dir = diff > 0 ? 1 : -1;
+          c.x += c.dir * Math.min(c.speed * 1.8, Math.abs(diff));
+          c.phase += 0.18;
+        } else {
+          c.state = "pause";
+          c.lookTilt = c.x < vendor.x ? 1 : -1;
+        }
+        return;
+      }
+
+      // Normal roaming behavior
       c.timer -= 1;
       if (c.state === "walk") {
         c.x += c.dir * c.speed;
@@ -518,7 +590,7 @@
           }
         }
       }
-    }
+    });
   }
 
   function render(time) {
@@ -539,6 +611,7 @@
     drawFloor();
     customers.forEach(drawCustomer);
     drawVendor();
+    drawShowcaseItem();
   }
 
   function loop(now) {
