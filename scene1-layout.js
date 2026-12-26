@@ -7,7 +7,6 @@
   const H = canvas.height;
   const FLOOR_Y = H - 8;
 
-  // Soft cotton-like clouds
   const clouds = [
     { x: 90, y: 64, scale: 1.0, speed: 0.16 },
     { x: 340, y: 48, scale: 1.22, speed: 0.12 },
@@ -15,7 +14,6 @@
     { x: 880, y: 54, scale: 1.12, speed: 0.14 }
   ];
 
-  // Colorful birds flying across the sky
   const birdColors = ["#e63946", "#ffb703", "#2a9d8f", "#fb8500", "#8338ec", "#ff006e"];
   const birds = Array.from({ length: 7 }, (_, i) => ({
     x: (i * 155) % W,
@@ -26,7 +24,6 @@
     scale: 0.82 + (i % 3) * 0.14
   }));
 
-  // Vendor with smooth 3/4 body turn & bags shifting with facing direction
   const vendor = {
     x: 200,
     y: FLOOR_Y,
@@ -38,7 +35,6 @@
     movingRight: false
   };
 
-  // Huts with hanging colorful paper leaves (leftmost hut also gets balloons)
   const huts = [
     { x: 225, w: 96, h: 64, wall: "#d7be92", roof: "#8f6734", hasBalloons: true },
     { x: 505, w: 102, h: 68, wall: "#dfc69b", roof: "#7c572b", hasBalloons: false },
@@ -52,7 +48,6 @@
 
   const leafColors = ["#f25f5c", "#ffe066", "#70c1b3", "#ff9f1c", "#f78fb3", "#ff6b9d"];
 
-  // 4 customers with distinct hair colors & styles + stop-and-look behavior
   const customers = [
     {
       x: 380, y: FLOOR_Y, minX: 250, maxX: 590,
@@ -128,7 +123,9 @@
     ctx.restore();
   }
 
-  function drawTallTree(x, y, scale, trunkH) {
+  function drawTallTree(x, y, scale, trunkH, time) {
+    const swayX = Math.sin((time || 0) * 1.3 + x * 0.02) * 2.2;
+
     ctx.save();
     ctx.translate(x, y);
     ctx.scale(scale, scale);
@@ -138,15 +135,15 @@
 
     ctx.fillStyle = "#2d6a3e";
     ctx.beginPath();
-    ctx.arc(0, -trunkH - 28, 46, 0, Math.PI * 2);
-    ctx.arc(-32, -trunkH - 10, 32, 0, Math.PI * 2);
-    ctx.arc(32, -trunkH - 10, 32, 0, Math.PI * 2);
+    ctx.arc(swayX, -trunkH - 28, 46, 0, Math.PI * 2);
+    ctx.arc(-32 + swayX * 0.8, -trunkH - 10, 32, 0, Math.PI * 2);
+    ctx.arc(32 + swayX * 1.1, -trunkH - 10, 32, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.fillStyle = "#489156";
     ctx.beginPath();
-    ctx.arc(-8, -trunkH - 36, 30, 0, Math.PI * 2);
-    ctx.arc(18, -trunkH - 22, 24, 0, Math.PI * 2);
+    ctx.arc(-8 + swayX * 0.9, -trunkH - 36, 30, 0, Math.PI * 2);
+    ctx.arc(18 + swayX, -trunkH - 22, 24, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.restore();
@@ -280,7 +277,6 @@
 
     ctx.scale(scaleX, 1);
 
-    // Back shoulder bag
     ctx.strokeStyle = "#4a2c18";
     ctx.lineWidth = 3;
     ctx.beginPath();
@@ -290,7 +286,6 @@
     ctx.fillStyle = "#5e3418";
     ctx.fillRect(-48, -52, 22, 29);
 
-    // Legs
     ctx.strokeStyle = "#2b2f3a";
     ctx.lineWidth = 6;
     ctx.beginPath();
@@ -300,11 +295,9 @@
     ctx.lineTo(7 + swing, 0);
     ctx.stroke();
 
-    // Kurta torso
     ctx.fillStyle = "#d99b38";
     ctx.fillRect(-16, -78, 32, 44);
 
-    // Front shoulder bag & strap
     ctx.strokeStyle = "#3d2211";
     ctx.lineWidth = 3.2;
     ctx.beginPath();
@@ -316,7 +309,6 @@
     ctx.fillStyle = "#e8c266";
     ctx.fillRect(29, -37, 9, 5);
 
-    // Forward arm
     ctx.strokeStyle = "#d99b38";
     ctx.lineWidth = 5;
     ctx.beginPath();
@@ -324,19 +316,16 @@
     ctx.lineTo(18 + (isMoving ? swing * 0.55 : 0), -52);
     ctx.stroke();
 
-    // Head
     ctx.fillStyle = "#f1c29b";
     ctx.beginPath();
     ctx.arc(0, -92, 13, 0, Math.PI * 2);
     ctx.fill();
 
-    // Side hair
     ctx.fillStyle = "#2b1d14";
     ctx.beginPath();
     ctx.arc(-10, -93, 4, 0, Math.PI * 2);
     ctx.fill();
 
-    // Turban + trailing cloth tail
     ctx.fillStyle = "#b8332a";
     ctx.beginPath();
     ctx.ellipse(0, -102, 19, 10, 0, 0, Math.PI * 2);
@@ -350,7 +339,6 @@
     ctx.fillStyle = "#f3d06b";
     ctx.fillRect(-15, -104, 30, 4);
 
-    // Face features
     ctx.fillStyle = "#1f1916";
     ctx.beginPath();
     ctx.arc(2, -94, 1.8, 0, Math.PI * 2);
@@ -389,10 +377,9 @@
     ctx.restore();
   }
 
-  // Pull watch/item from front bag, show above vendor, then store into back bag
   function drawShowcaseItem() {
     const demo = window.__vendorDemo;
-    if (!demo || !demo.active || demo.stage === "idle") return;
+    if (!demo || !demo.active || demo.stage === "idle" || demo.stage === "anticipation") return;
 
     const label = demo.items[demo.index % demo.items.length];
     let itemX = vendor.x + vendor.dir * 32;
@@ -409,7 +396,6 @@
     }
 
     ctx.save();
-    // Pocket watch / brass item
     ctx.fillStyle = "#f7d060";
     ctx.strokeStyle = "#4a2c18";
     ctx.lineWidth = 2;
@@ -418,7 +404,6 @@
     ctx.fill();
     ctx.stroke();
 
-    // Small watch hands
     ctx.strokeStyle = "#1f1916";
     ctx.lineWidth = 1.2;
     ctx.beginPath();
@@ -428,7 +413,6 @@
     ctx.lineTo(itemX + 3, itemY + 1);
     ctx.stroke();
 
-    // Item label pill above vendor
     ctx.font = "bold 12px system-ui, sans-serif";
     const textW = ctx.measureText(label).width;
     const pillW = textW + 18;
@@ -503,6 +487,40 @@
     ctx.restore();
   }
 
+  function drawCustomerClues() {
+    const demo = window.__vendorDemo;
+    if (!demo || !demo.active || !demo.activeClues) return;
+
+    ctx.save();
+    ctx.font = "bold 11px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+
+    customers.forEach((c, idx) => {
+      const text = demo.activeClues[idx];
+      if (!text) return;
+
+      const padX = 10;
+      const boxW = ctx.measureText(text).width + padX * 2;
+      const boxH = 20;
+      const bx = c.x - boxW / 2;
+      const by = c.y - 118 - (idx % 2) * 14;
+
+      ctx.fillStyle = "rgba(255, 250, 235, 0.94)";
+      ctx.strokeStyle = "#4a2c18";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.roundRect(bx, by, boxW, boxH, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#1f1916";
+      ctx.fillText(text, c.x, by + boxH / 2);
+    });
+
+    ctx.restore();
+  }
+
   function update() {
     for (const c of clouds) {
       c.x += c.speed;
@@ -539,9 +557,9 @@
     vendor.turnProgress = Math.min(1, vendor.turnProgress + 0.12);
     vendor.stepPhase = moved ? vendor.stepPhase + 0.26 : 0;
 
-    // Crowd gather mode driven by scene1-demo.js
     const demo = window.__vendorDemo;
     const slots = [-125, -68, 68, 125];
+    const watchX = vendor.x + vendor.dir * 12;
 
     customers.forEach((c, idx) => {
       if (demo && demo.active) {
@@ -554,12 +572,12 @@
           c.phase += 0.18;
         } else {
           c.state = "pause";
-          c.lookTilt = c.x < vendor.x ? 1 : -1;
+          const lookX = demo.gazeTarget === "vendor" ? vendor.x : watchX;
+          c.lookTilt = lookX < c.x ? -1 : 1;
         }
         return;
       }
 
-      // Normal roaming behavior
       c.timer -= 1;
       if (c.state === "walk") {
         c.x += c.dir * c.speed;
@@ -598,9 +616,9 @@
     clouds.forEach(drawCloud);
     birds.forEach(drawBird);
 
-    drawTallTree(62, FLOOR_Y, 1.0, 128);
-    drawTallTree(425, FLOOR_Y, 1.08, 136);
-    drawTallTree(795, FLOOR_Y, 1.05, 132);
+    drawTallTree(62, FLOOR_Y, 1.0, 128, time);
+    drawTallTree(425, FLOOR_Y, 1.08, 136, time);
+    drawTallTree(795, FLOOR_Y, 1.05, 132, time);
 
     drawHouse(houses[0]);
     drawHutWithHangingLeaves(huts[0], time);
@@ -610,6 +628,7 @@
 
     drawFloor();
     customers.forEach(drawCustomer);
+    drawCustomerClues();
     drawVendor();
     drawShowcaseItem();
   }
