@@ -5,46 +5,77 @@
 
   const W = canvas.width;
   const H = canvas.height;
-  const FLOOR_Y = H - 86;
+  // Keep floor height practically as settled
+  const FLOOR_Y = H - 8;
 
   // Soft cotton-like clouds
   const clouds = [
-    { x: 90, y: 74, scale: 1.0, speed: 0.16 },
-    { x: 340, y: 56, scale: 1.22, speed: 0.12 },
-    { x: 640, y: 86, scale: 0.92, speed: 0.19 },
-    { x: 880, y: 62, scale: 1.12, speed: 0.14 }
+    { x: 90, y: 64, scale: 1.0, speed: 0.16 },
+    { x: 340, y: 48, scale: 1.22, speed: 0.12 },
+    { x: 640, y: 74, scale: 0.92, speed: 0.19 },
+    { x: 880, y: 54, scale: 1.12, speed: 0.14 }
   ];
 
-  // Vendor with turban & two large shoulder bags
+  // Colorful birds flying across the sky
+  const birdColors = ["#e63946", "#ffb703", "#2a9d8f", "#fb8500", "#8338ec", "#ff006e"];
+  const birds = Array.from({ length: 7 }, (_, i) => ({
+    x: (i * 155) % W,
+    y: 88 + (i % 3) * 34,
+    speed: 0.85 + (i % 3) * 0.28,
+    flap: i * 1.1,
+    color: birdColors[i % birdColors.length],
+    scale: 0.82 + (i % 3) * 0.14
+  }));
+
+  // Vendor with smooth 3/4 body turn & bags shifting with facing direction
   const vendor = {
-    x: 220,
+    x: 200,
     y: FLOOR_Y,
-    dir: 1,
-    speed: 2.2,
+    dir: 1,         // 1 = right, -1 = left
+    turnProgress: 1, // 0 -> 1 smooth flip when direction changes
+    speed: 2.3,
     stepPhase: 0,
     movingLeft: false,
     movingRight: false
   };
 
-  // 4 active customers (walking or pausing near the stall)
-  const customers = [
-    { x: 430, y: FLOOR_Y, minX: 370, maxX: 520, dir: -1, speed: 0.55, coat: "#c96a4b", phase: 0.4 },
-    { x: 610, y: FLOOR_Y, minX: 540, maxX: 700, dir: 1, speed: 0.45, coat: "#4d8a7a", phase: 1.7 },
-    { x: 760, y: FLOOR_Y, minX: 710, maxX: 850, dir: -1, speed: 0.6, coat: "#8c6bb1", phase: 2.9 },
-    { x: 910, y: FLOOR_Y, minX: 850, maxX: 960, dir: 1, speed: 0.4, coat: "#b58938", phase: 4.1 }
+  // Huts with hanging colorful paper leaves (leftmost hut also gets balloons)
+  const huts = [
+    { x: 225, w: 96, h: 64, wall: "#d7be92", roof: "#8f6734", hasBalloons: true },
+    { x: 505, w: 102, h: 68, wall: "#dfc69b", roof: "#7c572b", hasBalloons: false },
+    { x: 865, w: 94, h: 62, wall: "#d3ba8f", roof: "#946c38", hasBalloons: false }
   ];
 
-  // Colorful paper leaves drifting in front of huts
-  const leafColors = ["#f25f5c", "#ffe066", "#70c1b3", "#ff9f1c", "#f78fb3"];
-  const leaves = Array.from({ length: 18 }, (_, i) => ({
-    x: (i * 63) % W,
-    y: 190 + ((i * 37) % 180),
-    vx: 0.55 + (i % 4) * 0.18,
-    vy: 0.25 + (i % 3) * 0.12,
-    rot: i * 0.5,
-    vRot: (i % 2 === 0 ? 1 : -1) * 0.03,
-    color: leafColors[i % leafColors.length]
-  }));
+  const houses = [
+    { x: 112, w: 96, h: 78, wall: "#d9c2a3", roof: "#8c3b2b" },
+    { x: 655, w: 106, h: 86, wall: "#c8d1d9", roof: "#3f5d7a" }
+  ];
+
+  const leafColors = ["#f25f5c", "#ffe066", "#70c1b3", "#ff9f1c", "#f78fb3", "#ff6b9d"];
+
+  // 4 customers with distinct hair colors & styles + stop-and-look behavior
+  const customers = [
+    {
+      x: 380, y: FLOOR_Y, minX: 250, maxX: 590,
+      dir: 1, speed: 0.72, coat: "#c96a4b", hair: "#2b1d14", hairStyle: "short",
+      phase: 0.4, state: "walk", timer: 110, lookTilt: 1
+    },
+    {
+      x: 560, y: FLOOR_Y, minX: 340, maxX: 740,
+      dir: -1, speed: 0.62, coat: "#4d8a7a", hair: "#1f1f24", hairStyle: "bun",
+      phase: 1.7, state: "pause", timer: 70, lookTilt: -1
+    },
+    {
+      x: 730, y: FLOOR_Y, minX: 480, maxX: 900,
+      dir: -1, speed: 0.8, coat: "#8c6bb1", hair: "#4a3222", hairStyle: "long",
+      phase: 2.9, state: "walk", timer: 95, lookTilt: -1
+    },
+    {
+      x: 890, y: FLOOR_Y, minX: 600, maxX: 955,
+      dir: -1, speed: 0.58, coat: "#b58938", hair: "#3d3d42", hairStyle: "short",
+      phase: 4.1, state: "pause", timer: 85, lookTilt: -1
+    }
+  ];
 
   function drawSky() {
     const grad = ctx.createLinearGradient(0, 0, 0, FLOOR_Y);
@@ -59,7 +90,7 @@
     ctx.save();
     ctx.translate(c.x, c.y);
     ctx.scale(c.scale, c.scale);
-    ctx.fillStyle = "rgba(255, 255, 255, 0.9)";
+    ctx.fillStyle = "rgba(255, 255, 255, 0.92)";
     ctx.beginPath();
     ctx.arc(0, 0, 26, 0, Math.PI * 2);
     ctx.arc(24, -8, 32, 0, Math.PI * 2);
@@ -69,45 +100,163 @@
     ctx.restore();
   }
 
-  function drawTree(x, y, scale) {
+  function drawBird(b) {
+    const wingY = Math.sin(b.flap) * 8;
     ctx.save();
-    ctx.translate(x, y);
-    ctx.scale(scale, scale);
-    ctx.fillStyle = "#6e472b";
-    ctx.fillRect(-7, -56, 14, 56);
-    ctx.fillStyle = "#3f7d4b";
+    ctx.translate(b.x, b.y);
+    ctx.scale(b.scale, b.scale);
+
+    ctx.fillStyle = b.color;
     ctx.beginPath();
-    ctx.arc(0, -72, 34, 0, Math.PI * 2);
-    ctx.arc(-24, -58, 24, 0, Math.PI * 2);
-    ctx.arc(24, -58, 24, 0, Math.PI * 2);
+    ctx.ellipse(0, 0, 9, 5, 0, 0, Math.PI * 2);
     ctx.fill();
+
+    ctx.fillStyle = "#f4d35e";
+    ctx.beginPath();
+    ctx.moveTo(8, -1);
+    ctx.lineTo(14, 1);
+    ctx.lineTo(8, 3);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.strokeStyle = b.color;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(-2, -1);
+    ctx.quadraticCurveTo(0, -10 + wingY, 5, wingY);
+    ctx.stroke();
+
     ctx.restore();
   }
 
-  function drawHouse(x, y, w, h, wallColor, roofColor, isHut) {
+  function drawTallTree(x, y, scale, trunkH) {
     ctx.save();
     ctx.translate(x, y);
-    ctx.fillStyle = wallColor;
-    ctx.fillRect(0, -h, w, h);
+    ctx.scale(scale, scale);
 
-    ctx.fillStyle = roofColor;
+    ctx.fillStyle = "#623d23";
+    ctx.fillRect(-8, -trunkH, 16, trunkH);
+
+    ctx.fillStyle = "#2d6a3e";
     ctx.beginPath();
-    if (isHut) {
-      ctx.moveTo(-12, -h);
-      ctx.lineTo(w / 2, -h - 34);
-      ctx.lineTo(w + 12, -h);
-    } else {
-      ctx.moveTo(-8, -h);
-      ctx.lineTo(w / 2, -h - 26);
-      ctx.lineTo(w + 8, -h);
-    }
+    ctx.arc(0, -trunkH - 28, 46, 0, Math.PI * 2);
+    ctx.arc(-32, -trunkH - 10, 32, 0, Math.PI * 2);
+    ctx.arc(32, -trunkH - 10, 32, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#489156";
+    ctx.beginPath();
+    ctx.arc(-8, -trunkH - 36, 30, 0, Math.PI * 2);
+    ctx.arc(18, -trunkH - 22, 24, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  function drawHouse(h) {
+    ctx.save();
+    ctx.translate(h.x, FLOOR_Y);
+    ctx.fillStyle = h.wall;
+    ctx.fillRect(0, -h.h, h.w, h.h);
+
+    ctx.fillStyle = h.roof;
+    ctx.beginPath();
+    ctx.moveTo(-10, -h.h);
+    ctx.lineTo(h.w / 2, -h.h - 30);
+    ctx.lineTo(h.w + 10, -h.h);
     ctx.closePath();
     ctx.fill();
 
     ctx.fillStyle = "#4b3222";
-    ctx.fillRect(w * 0.42, -h * 0.48, w * 0.18, h * 0.48);
+    ctx.fillRect(h.w * 0.42, -h.h * 0.5, h.w * 0.18, h.h * 0.5);
     ctx.fillStyle = "#fff1b8";
-    ctx.fillRect(w * 0.14, -h * 0.65, 16, 16);
+    ctx.fillRect(h.w * 0.14, -h.h * 0.66, 18, 18);
+    ctx.restore();
+  }
+
+  function drawHutWithHangingLeaves(hut, time) {
+    ctx.save();
+    ctx.translate(hut.x, FLOOR_Y);
+
+    ctx.fillStyle = "#5c3d24";
+    ctx.fillRect(6, -hut.h + 4, 5, hut.h - 4);
+    ctx.fillRect(hut.w - 11, -hut.h + 4, 5, hut.h - 4);
+
+    ctx.fillStyle = hut.wall;
+    ctx.fillRect(8, -hut.h + 6, hut.w - 16, hut.h - 6);
+
+    ctx.fillStyle = "#3f2918";
+    ctx.fillRect(hut.w * 0.39, -hut.h * 0.52, hut.w * 0.22, hut.h * 0.52);
+
+    ctx.fillStyle = hut.roof;
+    ctx.beginPath();
+    ctx.moveTo(-14, -hut.h + 6);
+    ctx.lineTo(hut.w / 2, -hut.h - 38);
+    ctx.lineTo(hut.w + 14, -hut.h + 6);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.strokeStyle = "rgba(35, 20, 8, 0.28)";
+    ctx.lineWidth = 1.5;
+    for (let i = -3; i <= 3; i++) {
+      ctx.beginPath();
+      ctx.moveTo(hut.w / 2 + i * 6, -hut.h - 32);
+      ctx.lineTo(hut.w / 2 + i * 16, -hut.h + 5);
+      ctx.stroke();
+    }
+
+    // Hanging colorful paper leaves along the front eave (extra visible on leftmost hut)
+    const count = hut.hasBalloons ? 9 : 7;
+    for (let i = 0; i < count; i++) {
+      const lx = 2 + (i * (hut.w - 4)) / (count - 1);
+      const ly = -hut.h + 6;
+      const sway = Math.sin(time * 2.5 + hut.x * 0.03 + i * 0.85) * 7;
+      const drop = (hut.hasBalloons ? 20 : 15) + (i % 3) * 6;
+      const color = leafColors[(i + Math.floor(hut.x)) % leafColors.length];
+
+      ctx.strokeStyle = "rgba(40, 28, 18, 0.55)";
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.moveTo(lx, ly);
+      ctx.lineTo(lx + sway * 0.45, ly + drop * 0.5);
+      ctx.stroke();
+
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.ellipse(lx + sway, ly + drop, 6.2, 10.5, sway * 0.09, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Balloons tied on the leftmost hut roof corner
+    if (hut.hasBalloons) {
+      const balloons = [
+        { ox: -4, oy: -hut.h - 46, r: 9, color: "#e63946", sway: 0.4 },
+        { ox: 12, oy: -hut.h - 56, r: 10, color: "#ffb703", sway: -0.3 },
+        { ox: 26, oy: -hut.h - 43, r: 8.5, color: "#3a86ff", sway: 0.5 }
+      ];
+      for (const bl of balloons) {
+        const bx = bl.ox + Math.sin(time * 2.2 + bl.ox) * 4;
+        const by = bl.oy + Math.cos(time * 1.8 + bl.oy) * 2.5;
+        ctx.strokeStyle = "#5c4b3b";
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.moveTo(bx, by + bl.r);
+        ctx.quadraticCurveTo(bx + bl.sway * 8, -hut.h - 14, 4, -hut.h + 4);
+        ctx.stroke();
+
+        ctx.fillStyle = bl.color;
+        ctx.beginPath();
+        ctx.ellipse(bx, by, bl.r * 0.88, bl.r * 1.08, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Tiny highlight
+        ctx.fillStyle = "rgba(255,255,255,0.45)";
+        ctx.beginPath();
+        ctx.arc(bx - bl.r * 0.28, by - bl.r * 0.32, bl.r * 0.22, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
     ctx.restore();
   }
 
@@ -115,14 +264,39 @@
     ctx.fillStyle = "#7a6855";
     ctx.fillRect(0, FLOOR_Y, W, H - FLOOR_Y);
     ctx.fillStyle = "#5a4b3c";
-    ctx.fillRect(0, FLOOR_Y, W, 6);
+    ctx.fillRect(0, FLOOR_Y, W, 3);
   }
 
   function drawVendor() {
-    const swing = Math.sin(vendor.stepPhase) * 6;
+    const swing = Math.sin(vendor.stepPhase) * 7;
+    const isMoving = vendor.movingLeft || vendor.movingRight;
+    // Ease through a 3/4 turn so the whole body & both bags visibly rotate left/right
+    const eased = 0.22 + 0.78 * vendor.turnProgress;
+    const dirSign = vendor.dir * (vendor.turnProgress < 0.35 ? -1 : 1);
+    const scaleX = dirSign * Math.max(0.28, Math.abs(Math.cos((1 - eased) * Math.PI * 0.5)));
+
     ctx.save();
     ctx.translate(vendor.x, vendor.y);
 
+    // Shadow
+    ctx.fillStyle = "rgba(20, 16, 12, 0.22)";
+    ctx.beginPath();
+    ctx.ellipse(0, 1, 36, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.scale(scaleX, 1);
+
+    // Back shoulder bag (drawn behind torso)
+    ctx.strokeStyle = "#4a2c18";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(-10, -76);
+    ctx.lineTo(-36, -50);
+    ctx.stroke();
+    ctx.fillStyle = "#5e3418";
+    ctx.fillRect(-48, -52, 22, 29);
+
+    // Legs
     ctx.strokeStyle = "#2b2f3a";
     ctx.lineWidth = 6;
     ctx.beginPath();
@@ -132,44 +306,104 @@
     ctx.lineTo(7 + swing, 0);
     ctx.stroke();
 
+    // Kurta torso
     ctx.fillStyle = "#d99b38";
     ctx.fillRect(-16, -78, 32, 44);
 
-    ctx.strokeStyle = "#4a2c18";
-    ctx.lineWidth = 3;
+    // Front shoulder bag & strap (clearly on the facing side)
+    ctx.strokeStyle = "#3d2211";
+    ctx.lineWidth = 3.2;
     ctx.beginPath();
-    ctx.moveTo(-12, -76);
-    ctx.lineTo(-32, -46);
-    ctx.moveTo(12, -76);
-    ctx.lineTo(32, -46);
+    ctx.moveTo(10, -76);
+    ctx.lineTo(32, -44);
+    ctx.stroke();
+    ctx.fillStyle = "#965a2c";
+    ctx.fillRect(20, -47, 26, 34);
+    ctx.fillStyle = "#e8c266";
+    ctx.fillRect(29, -37, 9, 5);
+
+    // Forward arm
+    ctx.strokeStyle = "#d99b38";
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(10, -72);
+    ctx.lineTo(18 + (isMoving ? swing * 0.55 : 0), -52);
     ctx.stroke();
 
-    ctx.fillStyle = "#7c4924";
-    ctx.fillRect(-44, -48, 24, 32);
-    ctx.fillRect(20, -48, 24, 32);
-    ctx.fillStyle = "#e8c266";
-    ctx.fillRect(-36, -40, 8, 5);
-    ctx.fillRect(28, -40, 8, 5);
-
+    // Head
     ctx.fillStyle = "#f1c29b";
     ctx.beginPath();
     ctx.arc(0, -92, 13, 0, Math.PI * 2);
     ctx.fill();
 
+    // Side hair
+    ctx.fillStyle = "#2b1d14";
+    ctx.beginPath();
+    ctx.arc(-10, -93, 4, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Turban + trailing cloth tail
     ctx.fillStyle = "#b8332a";
     ctx.beginPath();
     ctx.ellipse(0, -102, 19, 10, 0, 0, Math.PI * 2);
     ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(-16, -101);
+    ctx.quadraticCurveTo(-30, -94, -27, -81);
+    ctx.lineTo(-17, -86);
+    ctx.closePath();
+    ctx.fill();
     ctx.fillStyle = "#f3d06b";
     ctx.fillRect(-15, -104, 30, 4);
+
+    // Face features oriented toward facing direction
+    ctx.fillStyle = "#1f1916";
+    ctx.beginPath();
+    ctx.arc(2, -94, 1.8, 0, Math.PI * 2);
+    ctx.arc(8, -94, 1.8, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = "#2b1d14";
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(0, -98);
+    ctx.lineTo(4, -98);
+    ctx.moveTo(6, -98);
+    ctx.lineTo(10, -98);
+    ctx.stroke();
+
+    ctx.strokeStyle = "#b87f5a";
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.moveTo(6, -93);
+    ctx.lineTo(9, -89);
+    ctx.stroke();
+
+    ctx.strokeStyle = "#2b1d14";
+    ctx.lineWidth = 2.1;
+    ctx.beginPath();
+    ctx.moveTo(1, -86);
+    ctx.quadraticCurveTo(5, -88, 10, -86);
+    ctx.stroke();
+
+    ctx.strokeStyle = "#7a3b2e";
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.arc(5, -84, 3.2, 0.1 * Math.PI, 0.85 * Math.PI);
+    ctx.stroke();
 
     ctx.restore();
   }
 
   function drawCustomer(c) {
-    const legSwing = Math.sin(c.phase) * 5;
+    const isWalking = c.state === "walk";
+    const legSwing = isWalking ? Math.sin(c.phase) * 6 : 0;
+    const bob = isWalking ? Math.abs(Math.cos(c.phase)) * 1.5 : 0;
+    const facing = isWalking ? c.dir : (c.lookTilt || c.dir);
+
     ctx.save();
-    ctx.translate(c.x, c.y);
+    ctx.translate(c.x, c.y - bob);
+    ctx.scale(facing, 1);
 
     ctx.strokeStyle = "#242933";
     ctx.lineWidth = 5;
@@ -188,22 +422,33 @@
     ctx.arc(0, -80, 11, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.restore();
-  }
-
-  function drawPaperLeaves() {
-    for (const lf of leaves) {
-      ctx.save();
-      ctx.translate(lf.x, lf.y);
-      ctx.rotate(lf.rot);
-      ctx.fillStyle = lf.color;
+    ctx.fillStyle = c.hair;
+    ctx.beginPath();
+    ctx.arc(0, -84, 11.2, Math.PI, 0);
+    ctx.fill();
+    if (c.hairStyle === "bun") {
       ctx.beginPath();
-      ctx.moveTo(-8, 0);
-      ctx.quadraticCurveTo(0, -7, 9, 0);
-      ctx.quadraticCurveTo(0, 7, -8, 0);
+      ctx.arc(-11, -84, 5, 0, Math.PI * 2);
       ctx.fill();
-      ctx.restore();
+    } else if (c.hairStyle === "long") {
+      ctx.fillRect(-11, -85, 7, 17);
+    } else {
+      ctx.fillRect(-11, -85, 5, 7);
     }
+
+    ctx.fillStyle = "#1b1817";
+    ctx.beginPath();
+    ctx.arc(2, -81, 1.5, 0, Math.PI * 2);
+    ctx.arc(7, -81, 1.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = "#7a3b2e";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.arc(4.5, -76, 2.8, 0.1 * Math.PI, 0.85 * Math.PI);
+    ctx.stroke();
+
+    ctx.restore();
   }
 
   function update() {
@@ -212,58 +457,93 @@
       if (c.x > W + 90) c.x = -90;
     }
 
+    for (const b of birds) {
+      b.x += b.speed;
+      b.flap += 0.24;
+      b.y += Math.sin(b.flap * 0.4) * 0.25;
+      if (b.x > W + 35) {
+        b.x = -35;
+        b.y = 74 + Math.random() * 78;
+      }
+    }
+
     let moved = false;
     if (vendor.movingLeft) {
-      vendor.x = Math.max(48, vendor.x - vendor.speed);
-      vendor.dir = -1;
+      if (vendor.dir !== -1) {
+        vendor.dir = -1;
+        vendor.turnProgress = 0;
+      }
+      vendor.x = Math.max(52, vendor.x - vendor.speed);
       moved = true;
     }
     if (vendor.movingRight) {
-      vendor.x = Math.min(W - 48, vendor.x + vendor.speed);
-      vendor.dir = 1;
+      if (vendor.dir !== 1) {
+        vendor.dir = 1;
+        vendor.turnProgress = 0;
+      }
+      vendor.x = Math.min(W - 52, vendor.x + vendor.speed);
       moved = true;
     }
-    if (moved) vendor.stepPhase += 0.25;
-    else vendor.stepPhase = 0;
+    vendor.turnProgress = Math.min(1, vendor.turnProgress + 0.12);
+    vendor.stepPhase = moved ? vendor.stepPhase + 0.26 : 0;
 
     for (const c of customers) {
-      c.x += c.dir * c.speed;
-      if (c.x < c.minX) c.dir = 1;
-      if (c.x > c.maxX) c.dir = -1;
-      c.phase += 0.14;
-    }
+      c.timer -= 1;
+      if (c.state === "walk") {
+        c.x += c.dir * c.speed;
+        c.phase += 0.16;
 
-    for (const lf of leaves) {
-      lf.x += lf.vx;
-      lf.y += lf.vy + Math.sin(lf.rot * 2) * 0.25;
-      lf.rot += lf.vRot;
-      if (lf.x > W + 20) lf.x = -20;
-      if (lf.y > FLOOR_Y - 12) lf.y = 180;
+        if (Math.abs(c.x - vendor.x) < 120 && c.timer <= 0) {
+          c.state = "pause";
+          c.timer = 65 + Math.floor(Math.random() * 55);
+          c.lookTilt = vendor.x < c.x ? -1 : 1;
+        } else if (c.x <= c.minX || c.x >= c.maxX) {
+          c.dir *= -1;
+          c.x = Math.max(c.minX, Math.min(c.maxX, c.x));
+          c.state = "pause";
+          c.timer = 45;
+          c.lookTilt = c.dir;
+        } else if (c.timer <= 0) {
+          c.state = "pause";
+          c.timer = 55 + Math.floor(Math.random() * 60);
+          c.lookTilt = Math.random() < 0.5 ? -1 : 1;
+        }
+      } else {
+        if (c.timer === 30) c.lookTilt *= -1;
+        if (c.timer <= 0) {
+          c.state = "walk";
+          c.timer = 90 + Math.floor(Math.random() * 110);
+          if (Math.random() < 0.45) {
+            c.dir = vendor.x < c.x && Math.random() < 0.6 ? -1 : c.dir * -1;
+          }
+        }
+      }
     }
   }
 
-  function render() {
+  function render(time) {
     drawSky();
     clouds.forEach(drawCloud);
+    birds.forEach(drawBird);
 
-    drawTree(75, FLOOR_Y, 0.9);
-    drawHouse(115, FLOOR_Y, 92, 68, "#d9c2a3", "#8c3b2b", false);
-    drawHouse(235, FLOOR_Y, 78, 54, "#cbb58d", "#9c7a3c", true);
-    drawTree(348, FLOOR_Y, 0.78);
-    drawHouse(520, FLOOR_Y, 84, 56, "#d4be96", "#8a6d3b", true);
-    drawHouse(660, FLOOR_Y, 98, 74, "#c8d1d9", "#3f5d7a", false);
-    drawTree(835, FLOOR_Y, 0.95);
-    drawHouse(880, FLOOR_Y, 82, 55, "#d6c09a", "#8d6f3d", true);
+    drawTallTree(62, FLOOR_Y, 1.0, 128);
+    drawTallTree(425, FLOOR_Y, 1.08, 136);
+    drawTallTree(795, FLOOR_Y, 1.05, 132);
+
+    drawHouse(houses[0]);
+    drawHutWithHangingLeaves(huts[0], time);
+    drawHutWithHangingLeaves(huts[1], time);
+    drawHouse(houses[1]);
+    drawHutWithHangingLeaves(huts[2], time);
 
     drawFloor();
     customers.forEach(drawCustomer);
     drawVendor();
-    drawPaperLeaves();
   }
 
-  function loop() {
+  function loop(now) {
     update();
-    render();
+    render((now || 0) * 0.001);
     requestAnimationFrame(loop);
   }
 
@@ -292,5 +572,5 @@
     if (e.key === "ArrowRight" || e.key === "d") vendor.movingRight = false;
   });
 
-  loop();
+  requestAnimationFrame(loop);
 })();
