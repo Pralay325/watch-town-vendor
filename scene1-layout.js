@@ -24,11 +24,13 @@
     scale: 0.82 + (i % 3) * 0.14
   }));
 
+  // tilt: 1 = 100% right tilt, -1 = 100% left tilt
   const vendor = {
     x: 200,
     y: FLOOR_Y,
     dir: 1,
-    turnProgress: 1,
+    tilt: 1,
+    targetTilt: 1,
     speed: 2.3,
     stepPhase: 0,
     movingLeft: false,
@@ -51,81 +53,82 @@
   const customers = [
     {
       x: 380, y: FLOOR_Y, minX: 250, maxX: 590,
-      dir: 1, speed: 0.72, coat: "#c96a4b", hair: "#2b1d14", hairStyle: "short",
+      dir: 1, tilt: 1, speed: 0.72, coat: "#c96a4b", hair: "#2b1d14", hairStyle: "short",
       phase: 0.4, state: "walk", timer: 110, lookTilt: 1
     },
     {
       x: 560, y: FLOOR_Y, minX: 340, maxX: 740,
-      dir: -1, speed: 0.62, coat: "#4d8a7a", hair: "#1f1f24", hairStyle: "bun",
+      dir: -1, tilt: -1, speed: 0.62, coat: "#4d8a7a", hair: "#1f1f24", hairStyle: "bun",
       phase: 1.7, state: "pause", timer: 70, lookTilt: -1
     },
     {
       x: 730, y: FLOOR_Y, minX: 480, maxX: 900,
-      dir: -1, speed: 0.8, coat: "#8c6bb1", hair: "#4a3222", hairStyle: "long",
+      dir: -1, tilt: -1, speed: 0.8, coat: "#8c6bb1", hair: "#4a3222", hairStyle: "long",
       phase: 2.9, state: "walk", timer: 95, lookTilt: -1
     },
     {
       x: 890, y: FLOOR_Y, minX: 600, maxX: 955,
-      dir: -1, speed: 0.58, coat: "#b58938", hair: "#3d3d42", hairStyle: "short",
+      dir: -1, tilt: -1, speed: 0.58, coat: "#b58938", hair: "#3d3d42", hairStyle: "short",
       phase: 4.1, state: "pause", timer: 85, lookTilt: -1
     }
   ];
 
+  function lerp(a, b, t) {
+    return a + (b - a) * t;
+  }
+
   function getShowcasePose() {
     const demo = window.__vendorDemo;
+    // Bag positions in vendor local coordinates (right bag = source, left bag = destination)
+    const bagRight = { x: 34, y: -36 };
+    const bagLeft = { x: -38, y: -38 };
+
     if (!demo || !demo.active || demo.stage === "idle" || demo.stage === "anticipation") {
       return {
         visible: false,
-        stage: "idle",
-        itemX: vendor.x + vendor.dir * 32,
-        itemY: vendor.y - 46,
-        rightHand: { x: 20, y: -52, fingersOpen: 0.2 },
-        leftHand: { x: -24, y: -50, fingersOpen: 0.2 }
+        stage: demo ? demo.stage : "idle",
+        itemX: bagRight.x,
+        itemY: bagRight.y,
+        rightHand: { x: 24, y: -44, open: 0.25 },
+        leftHand: { x: -24, y: -44, open: 0.25 }
       };
     }
 
-    const t = (demo.timer || 0) * 0.08;
-    const bagRightX = vendor.x + vendor.dir * 34;
-    const bagRightY = vendor.y - 44;
-    const bagLeftX = vendor.x - vendor.dir * 38;
-    const bagLeftY = vendor.y - 46;
-
-    let itemX = bagRightX;
-    let itemY = bagRightY;
-    let rightHand = { x: vendor.dir * 32, y: -46, fingersOpen: 0.7 };
-    let leftHand = { x: -vendor.dir * 30, y: -48, fingersOpen: 0.2 };
+    const cycle = (demo.timer || 0) % 275;
+    let itemX = bagRight.x;
+    let itemY = bagRight.y;
+    let rightHand = { x: bagRight.x, y: bagRight.y, open: 0.15 };
+    let leftHand = { x: bagLeft.x, y: bagLeft.y, open: 0.55 };
 
     if (demo.stage === "pull") {
-      const p = Math.min(1, ((demo.timer || 0) % 275) / 50);
-      itemX = bagRightX - vendor.dir * (p * 12);
-      itemY = bagRightY - p * 26;
-      rightHand = { x: vendor.dir * (33 - p * 12), y: -46 - p * 26, fingersOpen: 0.15 };
-      leftHand = { x: -vendor.dir * 16, y: -58, fingersOpen: 0.55 };
+      const p = Math.min(1, cycle / 50);
+      itemX = lerp(bagRight.x, 18, p);
+      itemY = lerp(bagRight.y, -64, p);
+      rightHand = { x: itemX, y: itemY, open: 0.1 };
+      leftHand = { x: lerp(bagLeft.x, -4, p), y: lerp(bagLeft.y, -60, p), open: 0.65 };
     } else if (demo.stage === "show") {
-      const bob = Math.sin(t * 1.4) * 3;
-      const cycle = (demo.timer || 0) % 275;
-      const passed = cycle > 135;
-
-      if (!passed) {
-        itemX = vendor.x + vendor.dir * 16;
-        itemY = vendor.y - 74 + bob;
-        rightHand = { x: vendor.dir * 16, y: -72 + bob, fingersOpen: 0.1 };
-        leftHand = { x: -vendor.dir * 6, y: -68 - bob * 0.5, fingersOpen: 0.65 };
+      const showPos = cycle - 50;
+      const bob = Math.sin(showPos * 0.14) * 2.5;
+      if (showPos < 85) {
+        // Both hands hold the watch out in front of the torso
+        itemX = 12;
+        itemY = -66 + bob;
+        rightHand = { x: 16, y: -65 + bob, open: 0.1 };
+        leftHand = { x: 4, y: -65 + bob, open: 0.15 };
       } else {
-        // Hand-to-hand pass across chest/front (not over the head)
-        const passT = Math.min(1, (cycle - 135) / 35);
-        itemX = vendor.x + vendor.dir * (16 - passT * 30);
-        itemY = vendor.y - 74 + Math.sin(passT * Math.PI) * 6;
-        leftHand = { x: vendor.dir * (14 - passT * 28), y: -72, fingersOpen: 0.1 };
-        rightHand = { x: vendor.dir * (20 + passT * 10), y: -64, fingersOpen: 0.7 };
+        // Smooth side-by-side transfer from right hand to left hand
+        const t = Math.min(1, (showPos - 85) / 40);
+        itemX = lerp(12, -14, t);
+        itemY = -66 + Math.sin(t * Math.PI) * 4;
+        leftHand = { x: itemX, y: itemY, open: 0.1 };
+        rightHand = { x: lerp(16, 26, t), y: lerp(-65, -52, t), open: 0.75 };
       }
     } else if (demo.stage === "store") {
-      const cycle = (demo.timer || 0) % 275;
       const p = Math.min(1, Math.max(0, (cycle - 215) / 60));
-      itemX = vendor.x - vendor.dir * (14 + p * 24);
-      itemY = vendor.y - 72 + p * 26;
-      leftHand = { x: -vendor.dir * (14 + p * 24), y: -70 + p * 26, fingersOpen: p > 0.75 ? 0.85 : 0.15 };
-      rightHand = { x: vendor.dir * 26, y: -50, fingersOpen: 0.35 };
+      itemX = lerp(-14, bagLeft.x, p);
+      itemY = lerp(-66, bagLeft.y, p);
+      leftHand = { x: itemX, y: itemY, open: p > 0.75 ? 0.85 : 0.1 };
+      rightHand = { x: 24, y: -44, open: 0.35 };
     }
 
     return { visible: true, stage: demo.stage, itemX, itemY, rightHand, leftHand };
@@ -210,7 +213,6 @@
       ctx.fill();
     }
 
-    // Individual fluttering leaves around crown edges
     const leafSpots = [
       { ox: -48, oy: -trunkH - 18, rot: -0.5, c: "#68b86f" },
       { ox: 46, oy: -trunkH - 16, rot: 0.5, c: "#7bc97a" },
@@ -348,58 +350,56 @@
     ctx.fillRect(0, FLOOR_Y, W, 3);
   }
 
-  function drawHandWithFingers(hx, hy, facing, fingersOpen) {
-    ctx.save();
-    ctx.translate(hx, hy);
-    ctx.scale(facing, 1);
+  // Two-segment articulated arm (shoulder -> elbow -> hand + fingers)
+  function drawArticulatedArm(sx, sy, hx, hy, color, openAmount) {
+    const midX = (sx + hx) * 0.5;
+    const midY = Math.max(sy, hy) + 9;
 
-    ctx.fillStyle = "#f1c29b";
-    ctx.strokeStyle = "#5c3b28";
-    ctx.lineWidth = 1.1;
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 6;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
     ctx.beginPath();
-    ctx.ellipse(0, 0, 5.5, 4.5, 0, 0, Math.PI * 2);
+    ctx.moveTo(sx, sy);
+    ctx.quadraticCurveTo(midX, midY, hx, hy);
+    ctx.stroke();
+
+    // Palm
+    ctx.fillStyle = "#f1c29b";
+    ctx.strokeStyle = "#4d2f1d";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.ellipse(hx, hy, 6.2, 5, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
-    // 3 visible articulated fingers
+    // Articulated fingers curling around the watch or bag
+    const sign = hx >= sx ? 1 : -1;
     for (let i = -1; i <= 1; i++) {
-      const spread = i * (2.2 + fingersOpen * 2.2);
-      const len = 4.5 + fingersOpen * 3.5;
+      const spread = i * (2.6 + openAmount * 2.5);
+      const reach = 5 + openAmount * 4;
       ctx.beginPath();
-      ctx.moveTo(3, i * 1.8);
-      ctx.lineTo(3 + len, spread);
+      ctx.moveTo(hx + sign * 3, hy + i * 2);
+      ctx.quadraticCurveTo(hx + sign * (reach * 0.7), hy + spread, hx + sign * reach, hy + spread + 1.5);
       ctx.stroke();
     }
     ctx.restore();
   }
 
-  function drawVendor() {
+  function drawVendorBody(pose) {
     const swing = Math.sin(vendor.stepPhase) * 7;
     const isMoving = vendor.movingLeft || vendor.movingRight;
-    const eased = 0.22 + 0.78 * vendor.turnProgress;
-    const dirSign = vendor.dir * (vendor.turnProgress < 0.35 ? -1 : 1);
-    const scaleX = dirSign * Math.max(0.28, Math.abs(Math.cos((1 - eased) * Math.PI * 0.5)));
-    const pose = getShowcasePose();
-
-    ctx.save();
-    ctx.translate(vendor.x, vendor.y);
-
-    ctx.fillStyle = "rgba(20, 16, 12, 0.22)";
-    ctx.beginPath();
-    ctx.ellipse(0, 1, 36, 4, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.scale(scaleX, 1);
 
     // Back shoulder bag
     ctx.strokeStyle = "#4a2c18";
-    ctx.lineWidth = 3;
+    ctx.lineWidth = 3.2;
     ctx.beginPath();
     ctx.moveTo(-10, -76);
     ctx.lineTo(-36, -50);
     ctx.stroke();
     ctx.fillStyle = "#5e3418";
-    ctx.fillRect(-48, -52, 22, 29);
+    ctx.fillRect(-50, -54, 24, 32);
 
     // Legs
     ctx.strokeStyle = "#2b2f3a";
@@ -417,39 +417,46 @@
 
     // Front shoulder bag
     ctx.strokeStyle = "#3d2211";
-    ctx.lineWidth = 3.2;
+    ctx.lineWidth = 3.4;
     ctx.beginPath();
     ctx.moveTo(10, -76);
     ctx.lineTo(32, -44);
     ctx.stroke();
     ctx.fillStyle = "#965a2c";
-    ctx.fillRect(20, -47, 26, 34);
+    ctx.fillRect(20, -49, 26, 35);
     ctx.fillStyle = "#e8c266";
-    ctx.fillRect(29, -37, 9, 5);
+    ctx.fillRect(29, -39, 9, 5);
 
-    // Left arm & hand
-    const lh = pose.visible ? pose.leftHand : { x: -24, y: -50, fingersOpen: 0.2 };
-    ctx.strokeStyle = "#c98b2e";
-    ctx.lineWidth = 5;
-    ctx.beginPath();
-    ctx.moveTo(-10, -72);
-    ctx.lineTo(lh.x, lh.y);
-    ctx.stroke();
-    drawHandWithFingers(lh.x, lh.y, -1, lh.fingersOpen);
+    // Left & right articulated arms
+    const lh = pose.leftHand;
+    const rh = isMoving && !pose.visible
+      ? { x: 20 + swing * 0.65, y: -48, open: 0.25 }
+      : pose.rightHand;
 
-    // Right arm & hand
-    const rh = pose.visible
-      ? pose.rightHand
-      : { x: 18 + (isMoving ? swing * 0.55 : 0), y: -52, fingersOpen: 0.25 };
-    ctx.strokeStyle = "#d99b38";
-    ctx.lineWidth = 5.4;
-    ctx.beginPath();
-    ctx.moveTo(10, -72);
-    ctx.lineTo(rh.x, rh.y);
-    ctx.stroke();
-    drawHandWithFingers(rh.x, rh.y, 1, rh.fingersOpen);
+    drawArticulatedArm(-10, -72, lh.x, lh.y, "#c98b2e", lh.open);
+    drawArticulatedArm(10, -72, rh.x, rh.y, "#d99b38", rh.open);
 
-    // Head
+    // Watch / showcase item held right between the hands
+    if (pose.visible) {
+      ctx.fillStyle = "#f7d060";
+      ctx.strokeStyle = "#4a2c18";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(pose.itemX, pose.itemY, 8.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.strokeStyle = "#1f1916";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(pose.itemX, pose.itemY);
+      ctx.lineTo(pose.itemX, pose.itemY - 4);
+      ctx.moveTo(pose.itemX, pose.itemY);
+      ctx.lineTo(pose.itemX + 3, pose.itemY + 1);
+      ctx.stroke();
+    }
+
+    // Head & turban
     ctx.fillStyle = "#f1c29b";
     ctx.beginPath();
     ctx.arc(0, -92, 13, 0, Math.PI * 2);
@@ -473,6 +480,7 @@
     ctx.fillStyle = "#f3d06b";
     ctx.fillRect(-15, -104, 30, 4);
 
+    // Eyes, nose, mustache, smile
     ctx.fillStyle = "#1f1916";
     ctx.beginPath();
     ctx.arc(2, -94, 1.8, 0, Math.PI * 2);
@@ -507,64 +515,60 @@
     ctx.beginPath();
     ctx.arc(5, -84, 3.2, 0.1 * Math.PI, 0.85 * Math.PI);
     ctx.stroke();
-
-    ctx.restore();
   }
 
-  function drawShowcaseItem() {
-    const demo = window.__vendorDemo;
+  function drawVendor() {
     const pose = getShowcasePose();
-    if (!demo || !pose.visible) return;
-
-    const label = demo.items[demo.index % demo.items.length];
-    const { itemX, itemY } = pose;
+    const leanAngle = vendor.tilt * 0.11; // full 100% left (-1) or right (+1) body tilt
 
     ctx.save();
-    ctx.fillStyle = "#f7d060";
-    ctx.strokeStyle = "#4a2c18";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(itemX, itemY, 8.5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
+    ctx.translate(vendor.x, vendor.y);
 
-    ctx.strokeStyle = "#1f1916";
-    ctx.lineWidth = 1.2;
+    ctx.fillStyle = "rgba(20, 16, 12, 0.22)";
     ctx.beginPath();
-    ctx.moveTo(itemX, itemY);
-    ctx.lineTo(itemX, itemY - 4);
-    ctx.moveTo(itemX, itemY);
-    ctx.lineTo(itemX + 3, itemY + 1);
-    ctx.stroke();
-
-    // Compact label right above vendor's shoulder/head
-    ctx.font = "bold 11px system-ui, sans-serif";
-    const textW = ctx.measureText(label).width;
-    const pillW = textW + 16;
-    const pillX = vendor.x - pillW / 2;
-    const pillY = vendor.y - 134;
-
-    ctx.fillStyle = "rgba(20, 24, 36, 0.86)";
-    ctx.beginPath();
-    ctx.roundRect(pillX, pillY, pillW, 20, 6);
+    ctx.ellipse(0, 1, 38, 4, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.fillStyle = "#ffe066";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(label, vendor.x, pillY + 10);
+    ctx.rotate(leanAngle);
+    ctx.scale(vendor.tilt, 1);
+
+    drawVendorBody(pose);
     ctx.restore();
+
+    // Label pill stays upright above the vendor
+    const demo = window.__vendorDemo;
+    if (demo && pose.visible) {
+      const label = demo.items[demo.index % demo.items.length];
+      ctx.save();
+      ctx.font = "bold 11px system-ui, sans-serif";
+      const textW = ctx.measureText(label).width;
+      const pillW = textW + 16;
+      const pillX = vendor.x - pillW / 2;
+      const pillY = vendor.y - 136;
+
+      ctx.fillStyle = "rgba(20, 24, 36, 0.86)";
+      ctx.beginPath();
+      ctx.roundRect(pillX, pillY, pillW, 20, 6);
+      ctx.fill();
+
+      ctx.fillStyle = "#ffe066";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(label, vendor.x, pillY + 10);
+      ctx.restore();
+    }
   }
 
   function drawCustomer(c) {
     const isWalking = c.state === "walk";
     const legSwing = isWalking ? Math.sin(c.phase) * 6 : 0;
     const bob = isWalking ? Math.abs(Math.cos(c.phase)) * 1.5 : 0;
-    const facing = isWalking ? c.dir : (c.lookTilt || c.dir);
+    const tilt = isWalking ? c.dir : (c.lookTilt || c.dir);
 
     ctx.save();
     ctx.translate(c.x, c.y - bob);
-    ctx.scale(facing, 1);
+    ctx.rotate(tilt * 0.08);
+    ctx.scale(tilt, 1);
 
     ctx.strokeStyle = "#242933";
     ctx.lineWidth = 5;
@@ -664,27 +668,30 @@
 
     let moved = false;
     if (vendor.movingLeft) {
-      if (vendor.dir !== -1) {
-        vendor.dir = -1;
-        vendor.turnProgress = 0;
-      }
+      vendor.dir = -1;
+      vendor.targetTilt = -1;
       vendor.x = Math.max(52, vendor.x - vendor.speed);
       moved = true;
     }
     if (vendor.movingRight) {
-      if (vendor.dir !== 1) {
-        vendor.dir = 1;
-        vendor.turnProgress = 0;
-      }
+      vendor.dir = 1;
+      vendor.targetTilt = 1;
       vendor.x = Math.min(W - 52, vendor.x + vendor.speed);
       moved = true;
     }
-    vendor.turnProgress = Math.min(1, vendor.turnProgress + 0.12);
+
+    // Smoothly settle to exact 100% left (-1) or 100% right (+1) tilt
+    const diffTilt = vendor.targetTilt - vendor.tilt;
+    if (Math.abs(diffTilt) < 0.02) {
+      vendor.tilt = vendor.targetTilt;
+    } else {
+      vendor.tilt += diffTilt * 0.28;
+    }
     vendor.stepPhase = moved ? vendor.stepPhase + 0.26 : 0;
 
     const demo = window.__vendorDemo;
     const slots = [-125, -68, 68, 125];
-    const watchX = vendor.x + vendor.dir * 12;
+    const watchX = vendor.x + vendor.tilt * 12;
 
     customers.forEach((c, idx) => {
       if (demo && demo.active) {
@@ -693,12 +700,14 @@
         if (Math.abs(diff) > 4) {
           c.state = "walk";
           c.dir = diff > 0 ? 1 : -1;
+          c.tilt = c.dir;
           c.x += c.dir * Math.min(c.speed * 1.8, Math.abs(diff));
           c.phase += 0.18;
         } else {
           c.state = "pause";
           const lookX = demo.gazeTarget === "vendor" ? vendor.x : watchX;
           c.lookTilt = lookX < c.x ? -1 : 1;
+          c.tilt = c.lookTilt;
         }
         return;
       }
@@ -706,31 +715,39 @@
       c.timer -= 1;
       if (c.state === "walk") {
         c.x += c.dir * c.speed;
+        c.tilt = c.dir;
         c.phase += 0.16;
 
         if (Math.abs(c.x - vendor.x) < 120 && c.timer <= 0) {
           c.state = "pause";
           c.timer = 65 + Math.floor(Math.random() * 55);
           c.lookTilt = vendor.x < c.x ? -1 : 1;
+          c.tilt = c.lookTilt;
         } else if (c.x <= c.minX || c.x >= c.maxX) {
           c.dir *= -1;
           c.x = Math.max(c.minX, Math.min(c.maxX, c.x));
           c.state = "pause";
           c.timer = 45;
           c.lookTilt = c.dir;
+          c.tilt = c.dir;
         } else if (c.timer <= 0) {
           c.state = "pause";
           c.timer = 55 + Math.floor(Math.random() * 60);
           c.lookTilt = Math.random() < 0.5 ? -1 : 1;
+          c.tilt = c.lookTilt;
         }
       } else {
-        if (c.timer === 30) c.lookTilt *= -1;
+        if (c.timer === 30) {
+          c.lookTilt *= -1;
+          c.tilt = c.lookTilt;
+        }
         if (c.timer <= 0) {
           c.state = "walk";
           c.timer = 90 + Math.floor(Math.random() * 110);
           if (Math.random() < 0.45) {
             c.dir = vendor.x < c.x && Math.random() < 0.6 ? -1 : c.dir * -1;
           }
+          c.tilt = c.dir;
         }
       }
     });
@@ -755,7 +772,6 @@
     customers.forEach(drawCustomer);
     drawCustomerClues();
     drawVendor();
-    drawShowcaseItem();
   }
 
   function loop(now) {
