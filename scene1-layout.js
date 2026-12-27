@@ -24,7 +24,7 @@
     scale: 0.82 + (i % 3) * 0.14
   }));
 
-  // tilt: 1 = 100% right tilt, -1 = 100% left tilt
+  // tilt: -1 = 100% left turn/lean, +1 = 100% right turn/lean
   const vendor = {
     x: 200,
     y: FLOOR_Y,
@@ -77,20 +77,19 @@
     return a + (b - a) * t;
   }
 
+  // Single pair of hands: source bag (right, x=34) -> chest show -> dest bag (left, x=-34)
   function getShowcasePose() {
     const demo = window.__vendorDemo;
-    // Bag positions in vendor local coordinates (right bag = source, left bag = destination)
-    const bagRight = { x: 34, y: -36 };
-    const bagLeft = { x: -38, y: -38 };
+    const bagRight = { x: 34, y: -34 };
+    const bagLeft = { x: -34, y: -36 };
 
     if (!demo || !demo.active || demo.stage === "idle" || demo.stage === "anticipation") {
       return {
         visible: false,
-        stage: demo ? demo.stage : "idle",
         itemX: bagRight.x,
         itemY: bagRight.y,
-        rightHand: { x: 24, y: -44, open: 0.25 },
-        leftHand: { x: -24, y: -44, open: 0.25 }
+        rightHand: { x: 22, y: -46, open: 0.25 },
+        leftHand: { x: -22, y: -46, open: 0.25 }
       };
     }
 
@@ -98,40 +97,38 @@
     let itemX = bagRight.x;
     let itemY = bagRight.y;
     let rightHand = { x: bagRight.x, y: bagRight.y, open: 0.15 };
-    let leftHand = { x: bagLeft.x, y: bagLeft.y, open: 0.55 };
+    let leftHand = { x: bagLeft.x, y: bagLeft.y, open: 0.5 };
 
     if (demo.stage === "pull") {
       const p = Math.min(1, cycle / 50);
-      itemX = lerp(bagRight.x, 18, p);
+      itemX = lerp(bagRight.x, 16, p);
       itemY = lerp(bagRight.y, -64, p);
       rightHand = { x: itemX, y: itemY, open: 0.1 };
-      leftHand = { x: lerp(bagLeft.x, -4, p), y: lerp(bagLeft.y, -60, p), open: 0.65 };
+      leftHand = { x: lerp(bagLeft.x, -6, p), y: lerp(bagLeft.y, -58, p), open: 0.55 };
     } else if (demo.stage === "show") {
       const showPos = cycle - 50;
-      const bob = Math.sin(showPos * 0.14) * 2.5;
+      const bob = Math.sin(showPos * 0.14) * 2.2;
       if (showPos < 85) {
-        // Both hands hold the watch out in front of the torso
-        itemX = 12;
+        itemX = 10;
         itemY = -66 + bob;
-        rightHand = { x: 16, y: -65 + bob, open: 0.1 };
-        leftHand = { x: 4, y: -65 + bob, open: 0.15 };
+        rightHand = { x: 14, y: -65 + bob, open: 0.1 };
+        leftHand = { x: -2, y: -62 + bob, open: 0.55 };
       } else {
-        // Smooth side-by-side transfer from right hand to left hand
         const t = Math.min(1, (showPos - 85) / 40);
-        itemX = lerp(12, -14, t);
-        itemY = -66 + Math.sin(t * Math.PI) * 4;
+        itemX = lerp(10, -12, t);
+        itemY = -66 + Math.sin(t * Math.PI) * 3;
         leftHand = { x: itemX, y: itemY, open: 0.1 };
-        rightHand = { x: lerp(16, 26, t), y: lerp(-65, -52, t), open: 0.75 };
+        rightHand = { x: lerp(14, 24, t), y: lerp(-65, -50, t), open: 0.7 };
       }
     } else if (demo.stage === "store") {
       const p = Math.min(1, Math.max(0, (cycle - 215) / 60));
-      itemX = lerp(-14, bagLeft.x, p);
+      itemX = lerp(-12, bagLeft.x, p);
       itemY = lerp(-66, bagLeft.y, p);
-      leftHand = { x: itemX, y: itemY, open: p > 0.75 ? 0.85 : 0.1 };
-      rightHand = { x: 24, y: -44, open: 0.35 };
+      leftHand = { x: itemX, y: itemY, open: p > 0.75 ? 0.8 : 0.1 };
+      rightHand = { x: 22, y: -46, open: 0.3 };
     }
 
-    return { visible: true, stage: demo.stage, itemX, itemY, rightHand, leftHand };
+    return { visible: true, itemX, itemY, rightHand, leftHand };
   }
 
   function drawSky() {
@@ -350,7 +347,6 @@
     ctx.fillRect(0, FLOOR_Y, W, 3);
   }
 
-  // Two-segment articulated arm (shoulder -> elbow -> hand + fingers)
   function drawArticulatedArm(sx, sy, hx, hy, color, openAmount) {
     const midX = (sx + hx) * 0.5;
     const midY = Math.max(sy, hy) + 9;
@@ -365,45 +361,43 @@
     ctx.quadraticCurveTo(midX, midY, hx, hy);
     ctx.stroke();
 
-    // Palm
     ctx.fillStyle = "#f1c29b";
     ctx.strokeStyle = "#4d2f1d";
     ctx.lineWidth = 1.2;
     ctx.beginPath();
-    ctx.ellipse(hx, hy, 6.2, 5, 0, 0, Math.PI * 2);
+    ctx.ellipse(hx, hy, 5.8, 4.6, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
-    // Articulated fingers curling around the watch or bag
     const sign = hx >= sx ? 1 : -1;
     for (let i = -1; i <= 1; i++) {
-      const spread = i * (2.6 + openAmount * 2.5);
-      const reach = 5 + openAmount * 4;
+      const spread = i * (2.4 + openAmount * 2.2);
+      const reach = 4.5 + openAmount * 3.5;
       ctx.beginPath();
-      ctx.moveTo(hx + sign * 3, hy + i * 2);
-      ctx.quadraticCurveTo(hx + sign * (reach * 0.7), hy + spread, hx + sign * reach, hy + spread + 1.5);
+      ctx.moveTo(hx + sign * 3, hy + i * 1.8);
+      ctx.quadraticCurveTo(hx + sign * (reach * 0.7), hy + spread, hx + sign * reach, hy + spread + 1.2);
       ctx.stroke();
     }
     ctx.restore();
   }
 
   function drawVendorBody(pose) {
-    const swing = Math.sin(vendor.stepPhase) * 7;
+    const swing = Math.sin(vendor.stepPhase) * 8;
     const isMoving = vendor.movingLeft || vendor.movingRight;
 
-    // Back shoulder bag
+    // Back shoulder bag (hanging clearly off the back strap, not inside the hand)
     ctx.strokeStyle = "#4a2c18";
     ctx.lineWidth = 3.2;
     ctx.beginPath();
     ctx.moveTo(-10, -76);
-    ctx.lineTo(-36, -50);
+    ctx.quadraticCurveTo(-30, -60, -38, -42);
     ctx.stroke();
     ctx.fillStyle = "#5e3418";
-    ctx.fillRect(-50, -54, 24, 32);
+    ctx.fillRect(-48, -43, 22, 27);
 
     // Legs
     ctx.strokeStyle = "#2b2f3a";
-    ctx.lineWidth = 6;
+    ctx.lineWidth = 6.5;
     ctx.beginPath();
     ctx.moveTo(-7, -36);
     ctx.lineTo(-7 - swing, 0);
@@ -415,19 +409,19 @@
     ctx.fillStyle = "#d99b38";
     ctx.fillRect(-16, -78, 32, 44);
 
-    // Front shoulder bag
+    // Front shoulder bag (hanging on the front strap)
     ctx.strokeStyle = "#3d2211";
     ctx.lineWidth = 3.4;
     ctx.beginPath();
     ctx.moveTo(10, -76);
-    ctx.lineTo(32, -44);
+    ctx.quadraticCurveTo(28, -58, 34, -40);
     ctx.stroke();
     ctx.fillStyle = "#965a2c";
-    ctx.fillRect(20, -49, 26, 35);
+    ctx.fillRect(23, -41, 24, 29);
     ctx.fillStyle = "#e8c266";
-    ctx.fillRect(29, -39, 9, 5);
+    ctx.fillRect(31, -33, 8, 4.5);
 
-    // Left & right articulated arms
+    // Vendor's own left & right articulated arms (no extra phantom hands)
     const lh = pose.leftHand;
     const rh = isMoving && !pose.visible
       ? { x: 20 + swing * 0.65, y: -48, open: 0.25 }
@@ -436,13 +430,13 @@
     drawArticulatedArm(-10, -72, lh.x, lh.y, "#c98b2e", lh.open);
     drawArticulatedArm(10, -72, rh.x, rh.y, "#d99b38", rh.open);
 
-    // Watch / showcase item held right between the hands
+    // Watch held by the active hand
     if (pose.visible) {
       ctx.fillStyle = "#f7d060";
       ctx.strokeStyle = "#4a2c18";
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(pose.itemX, pose.itemY, 8.5, 0, Math.PI * 2);
+      ctx.arc(pose.itemX, pose.itemY, 8.2, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
@@ -480,7 +474,7 @@
     ctx.fillStyle = "#f3d06b";
     ctx.fillRect(-15, -104, 30, 4);
 
-    // Eyes, nose, mustache, smile
+    // Face features
     ctx.fillStyle = "#1f1916";
     ctx.beginPath();
     ctx.arc(2, -94, 1.8, 0, Math.PI * 2);
@@ -519,14 +513,16 @@
 
   function drawVendor() {
     const pose = getShowcasePose();
-    const leanAngle = vendor.tilt * 0.11; // full 100% left (-1) or right (+1) body tilt
+    // Strong 100% left (-1) or right (+1) body turn & lean so it is unmistakable
+    const leanAngle = vendor.tilt * 0.24;
+    const shiftX = vendor.tilt * 10;
 
     ctx.save();
-    ctx.translate(vendor.x, vendor.y);
+    ctx.translate(vendor.x + shiftX, vendor.y);
 
-    ctx.fillStyle = "rgba(20, 16, 12, 0.22)";
+    ctx.fillStyle = "rgba(20, 16, 12, 0.25)";
     ctx.beginPath();
-    ctx.ellipse(0, 1, 38, 4, 0, 0, Math.PI * 2);
+    ctx.ellipse(-shiftX * 0.6, 1, 42, 4.5, 0, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.rotate(leanAngle);
@@ -535,7 +531,6 @@
     drawVendorBody(pose);
     ctx.restore();
 
-    // Label pill stays upright above the vendor
     const demo = window.__vendorDemo;
     if (demo && pose.visible) {
       const label = demo.items[demo.index % demo.items.length];
@@ -544,7 +539,7 @@
       const textW = ctx.measureText(label).width;
       const pillW = textW + 16;
       const pillX = vendor.x - pillW / 2;
-      const pillY = vendor.y - 136;
+      const pillY = vendor.y - 138;
 
       ctx.fillStyle = "rgba(20, 24, 36, 0.86)";
       ctx.beginPath();
@@ -564,12 +559,14 @@
     const legSwing = isWalking ? Math.sin(c.phase) * 6 : 0;
     const bob = isWalking ? Math.abs(Math.cos(c.phase)) * 1.5 : 0;
     const tilt = isWalking ? c.dir : (c.lookTilt || c.dir);
+    const armSwing = isWalking ? Math.sin(c.phase) * 7 : 3;
 
     ctx.save();
-    ctx.translate(c.x, c.y - bob);
-    ctx.rotate(tilt * 0.08);
+    ctx.translate(c.x + tilt * 5, c.y - bob);
+    ctx.rotate(tilt * 0.16);
     ctx.scale(tilt, 1);
 
+    // Legs
     ctx.strokeStyle = "#242933";
     ctx.lineWidth = 5;
     ctx.beginPath();
@@ -579,9 +576,37 @@
     ctx.lineTo(5 + legSwing, 0);
     ctx.stroke();
 
+    // Back arm attached to shoulder
+    ctx.strokeStyle = c.coat;
+    ctx.lineWidth = 4.6;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(-8, -63);
+    ctx.quadraticCurveTo(-15, -51, -12 - armSwing * 0.5, -39);
+    ctx.stroke();
+    ctx.fillStyle = "#f0c39d";
+    ctx.beginPath();
+    ctx.arc(-12 - armSwing * 0.5, -38, 3.6, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Torso
     ctx.fillStyle = c.coat;
     ctx.fillRect(-12, -68, 24, 38);
 
+    // Front arm attached to shoulder (reaches slightly when in crowd)
+    const reachBoost = window.__vendorDemo && window.__vendorDemo.active && !isWalking ? 8 : 0;
+    ctx.strokeStyle = c.coat;
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(9, -63);
+    ctx.quadraticCurveTo(17 + reachBoost * 0.5, -52, 13 + armSwing * 0.5 + reachBoost, -41);
+    ctx.stroke();
+    ctx.fillStyle = "#f0c39d";
+    ctx.beginPath();
+    ctx.arc(13 + armSwing * 0.5 + reachBoost, -40, 3.8, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Head & hair
     ctx.fillStyle = "#f0c39d";
     ctx.beginPath();
     ctx.arc(0, -80, 11, 0, Math.PI * 2);
@@ -633,7 +658,7 @@
       const boxW = ctx.measureText(text).width + padX * 2;
       const boxH = 18;
       const bx = Math.max(6, Math.min(W - boxW - 6, c.x - boxW / 2));
-      const by = c.y - 108 - (idx % 2) * 16;
+      const by = c.y - 110 - (idx % 2) * 16;
 
       ctx.fillStyle = "rgba(255, 250, 235, 0.94)";
       ctx.strokeStyle = "#4a2c18";
@@ -680,12 +705,11 @@
       moved = true;
     }
 
-    // Smoothly settle to exact 100% left (-1) or 100% right (+1) tilt
     const diffTilt = vendor.targetTilt - vendor.tilt;
     if (Math.abs(diffTilt) < 0.02) {
       vendor.tilt = vendor.targetTilt;
     } else {
-      vendor.tilt += diffTilt * 0.28;
+      vendor.tilt += diffTilt * 0.32;
     }
     vendor.stepPhase = moved ? vendor.stepPhase + 0.26 : 0;
 
