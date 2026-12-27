@@ -71,6 +71,66 @@
     }
   ];
 
+  function getShowcasePose() {
+    const demo = window.__vendorDemo;
+    if (!demo || !demo.active || demo.stage === "idle" || demo.stage === "anticipation") {
+      return {
+        visible: false,
+        stage: "idle",
+        itemX: vendor.x + vendor.dir * 32,
+        itemY: vendor.y - 46,
+        rightHand: { x: 20, y: -52, fingersOpen: 0.2 },
+        leftHand: { x: -24, y: -50, fingersOpen: 0.2 }
+      };
+    }
+
+    const t = (demo.timer || 0) * 0.08;
+    const bagRightX = vendor.x + vendor.dir * 34;
+    const bagRightY = vendor.y - 44;
+    const bagLeftX = vendor.x - vendor.dir * 38;
+    const bagLeftY = vendor.y - 46;
+
+    let itemX = bagRightX;
+    let itemY = bagRightY;
+    let rightHand = { x: vendor.dir * 32, y: -46, fingersOpen: 0.7 };
+    let leftHand = { x: -vendor.dir * 30, y: -48, fingersOpen: 0.2 };
+
+    if (demo.stage === "pull") {
+      const p = Math.min(1, ((demo.timer || 0) % 275) / 50);
+      itemX = bagRightX - vendor.dir * (p * 12);
+      itemY = bagRightY - p * 26;
+      rightHand = { x: vendor.dir * (33 - p * 12), y: -46 - p * 26, fingersOpen: 0.15 };
+      leftHand = { x: -vendor.dir * 16, y: -58, fingersOpen: 0.55 };
+    } else if (demo.stage === "show") {
+      const bob = Math.sin(t * 1.4) * 3;
+      const cycle = (demo.timer || 0) % 275;
+      const passed = cycle > 135;
+
+      if (!passed) {
+        itemX = vendor.x + vendor.dir * 16;
+        itemY = vendor.y - 74 + bob;
+        rightHand = { x: vendor.dir * 16, y: -72 + bob, fingersOpen: 0.1 };
+        leftHand = { x: -vendor.dir * 6, y: -68 - bob * 0.5, fingersOpen: 0.65 };
+      } else {
+        // Hand-to-hand pass across chest/front (not over the head)
+        const passT = Math.min(1, (cycle - 135) / 35);
+        itemX = vendor.x + vendor.dir * (16 - passT * 30);
+        itemY = vendor.y - 74 + Math.sin(passT * Math.PI) * 6;
+        leftHand = { x: vendor.dir * (14 - passT * 28), y: -72, fingersOpen: 0.1 };
+        rightHand = { x: vendor.dir * (20 + passT * 10), y: -64, fingersOpen: 0.7 };
+      }
+    } else if (demo.stage === "store") {
+      const cycle = (demo.timer || 0) % 275;
+      const p = Math.min(1, Math.max(0, (cycle - 215) / 60));
+      itemX = vendor.x - vendor.dir * (14 + p * 24);
+      itemY = vendor.y - 72 + p * 26;
+      leftHand = { x: -vendor.dir * (14 + p * 24), y: -70 + p * 26, fingersOpen: p > 0.75 ? 0.85 : 0.15 };
+      rightHand = { x: vendor.dir * 26, y: -50, fingersOpen: 0.35 };
+    }
+
+    return { visible: true, stage: demo.stage, itemX, itemY, rightHand, leftHand };
+  }
+
   function drawSky() {
     const grad = ctx.createLinearGradient(0, 0, 0, FLOOR_Y);
     grad.addColorStop(0, "#5c94c8");
@@ -124,7 +184,8 @@
   }
 
   function drawTallTree(x, y, scale, trunkH, time) {
-    const swayX = Math.sin((time || 0) * 1.3 + x * 0.02) * 2.2;
+    const t = time || 0;
+    const sway = Math.sin(t * 2.1 + x * 0.03) * 7.5;
 
     ctx.save();
     ctx.translate(x, y);
@@ -133,18 +194,45 @@
     ctx.fillStyle = "#623d23";
     ctx.fillRect(-8, -trunkH, 16, trunkH);
 
-    ctx.fillStyle = "#2d6a3e";
-    ctx.beginPath();
-    ctx.arc(swayX, -trunkH - 28, 46, 0, Math.PI * 2);
-    ctx.arc(-32 + swayX * 0.8, -trunkH - 10, 32, 0, Math.PI * 2);
-    ctx.arc(32 + swayX * 1.1, -trunkH - 10, 32, 0, Math.PI * 2);
-    ctx.fill();
+    const clusters = [
+      { ox: 0, oy: -trunkH - 28, r: 44, color: "#2d6a3e", phase: 0 },
+      { ox: -34, oy: -trunkH - 12, r: 30, color: "#255b35", phase: 1.1 },
+      { ox: 34, oy: -trunkH - 12, r: 30, color: "#357848", phase: 2.2 },
+      { ox: -10, oy: -trunkH - 40, r: 28, color: "#489156", phase: 0.7 },
+      { ox: 18, oy: -trunkH - 22, r: 23, color: "#58a665", phase: 1.8 }
+    ];
 
-    ctx.fillStyle = "#489156";
-    ctx.beginPath();
-    ctx.arc(-8 + swayX * 0.9, -trunkH - 36, 30, 0, Math.PI * 2);
-    ctx.arc(18 + swayX, -trunkH - 22, 24, 0, Math.PI * 2);
-    ctx.fill();
+    for (const cl of clusters) {
+      const localSway = Math.sin(t * 2.7 + cl.phase + x * 0.02) * 5.5 + sway * 0.65;
+      ctx.fillStyle = cl.color;
+      ctx.beginPath();
+      ctx.arc(cl.ox + localSway, cl.oy, cl.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Individual fluttering leaves around crown edges
+    const leafSpots = [
+      { ox: -48, oy: -trunkH - 18, rot: -0.5, c: "#68b86f" },
+      { ox: 46, oy: -trunkH - 16, rot: 0.5, c: "#7bc97a" },
+      { ox: -18, oy: -trunkH - 64, rot: -0.2, c: "#8ad47d" },
+      { ox: 22, oy: -trunkH - 54, rot: 0.35, c: "#5aa864" },
+      { ox: 0, oy: -trunkH - 72, rot: 0.0, c: "#9be082" }
+    ];
+
+    for (let i = 0; i < leafSpots.length; i++) {
+      const ls = leafSpots[i];
+      const flutter = Math.sin(t * 4.2 + i * 1.3 + x) * 0.45;
+      const lx = ls.ox + sway + Math.cos(t * 3.1 + i) * 3;
+      const ly = ls.oy + Math.sin(t * 3.6 + i) * 2.5;
+      ctx.save();
+      ctx.translate(lx, ly);
+      ctx.rotate(ls.rot + flutter);
+      ctx.fillStyle = ls.c;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 8, 3.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
 
     ctx.restore();
   }
@@ -260,12 +348,38 @@
     ctx.fillRect(0, FLOOR_Y, W, 3);
   }
 
+  function drawHandWithFingers(hx, hy, facing, fingersOpen) {
+    ctx.save();
+    ctx.translate(hx, hy);
+    ctx.scale(facing, 1);
+
+    ctx.fillStyle = "#f1c29b";
+    ctx.strokeStyle = "#5c3b28";
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 5.5, 4.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // 3 visible articulated fingers
+    for (let i = -1; i <= 1; i++) {
+      const spread = i * (2.2 + fingersOpen * 2.2);
+      const len = 4.5 + fingersOpen * 3.5;
+      ctx.beginPath();
+      ctx.moveTo(3, i * 1.8);
+      ctx.lineTo(3 + len, spread);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   function drawVendor() {
     const swing = Math.sin(vendor.stepPhase) * 7;
     const isMoving = vendor.movingLeft || vendor.movingRight;
     const eased = 0.22 + 0.78 * vendor.turnProgress;
     const dirSign = vendor.dir * (vendor.turnProgress < 0.35 ? -1 : 1);
     const scaleX = dirSign * Math.max(0.28, Math.abs(Math.cos((1 - eased) * Math.PI * 0.5)));
+    const pose = getShowcasePose();
 
     ctx.save();
     ctx.translate(vendor.x, vendor.y);
@@ -277,6 +391,7 @@
 
     ctx.scale(scaleX, 1);
 
+    // Back shoulder bag
     ctx.strokeStyle = "#4a2c18";
     ctx.lineWidth = 3;
     ctx.beginPath();
@@ -286,6 +401,7 @@
     ctx.fillStyle = "#5e3418";
     ctx.fillRect(-48, -52, 22, 29);
 
+    // Legs
     ctx.strokeStyle = "#2b2f3a";
     ctx.lineWidth = 6;
     ctx.beginPath();
@@ -295,9 +411,11 @@
     ctx.lineTo(7 + swing, 0);
     ctx.stroke();
 
+    // Kurta torso
     ctx.fillStyle = "#d99b38";
     ctx.fillRect(-16, -78, 32, 44);
 
+    // Front shoulder bag
     ctx.strokeStyle = "#3d2211";
     ctx.lineWidth = 3.2;
     ctx.beginPath();
@@ -309,13 +427,29 @@
     ctx.fillStyle = "#e8c266";
     ctx.fillRect(29, -37, 9, 5);
 
-    ctx.strokeStyle = "#d99b38";
+    // Left arm & hand
+    const lh = pose.visible ? pose.leftHand : { x: -24, y: -50, fingersOpen: 0.2 };
+    ctx.strokeStyle = "#c98b2e";
     ctx.lineWidth = 5;
     ctx.beginPath();
-    ctx.moveTo(10, -72);
-    ctx.lineTo(18 + (isMoving ? swing * 0.55 : 0), -52);
+    ctx.moveTo(-10, -72);
+    ctx.lineTo(lh.x, lh.y);
     ctx.stroke();
+    drawHandWithFingers(lh.x, lh.y, -1, lh.fingersOpen);
 
+    // Right arm & hand
+    const rh = pose.visible
+      ? pose.rightHand
+      : { x: 18 + (isMoving ? swing * 0.55 : 0), y: -52, fingersOpen: 0.25 };
+    ctx.strokeStyle = "#d99b38";
+    ctx.lineWidth = 5.4;
+    ctx.beginPath();
+    ctx.moveTo(10, -72);
+    ctx.lineTo(rh.x, rh.y);
+    ctx.stroke();
+    drawHandWithFingers(rh.x, rh.y, 1, rh.fingersOpen);
+
+    // Head
     ctx.fillStyle = "#f1c29b";
     ctx.beginPath();
     ctx.arc(0, -92, 13, 0, Math.PI * 2);
@@ -379,28 +513,18 @@
 
   function drawShowcaseItem() {
     const demo = window.__vendorDemo;
-    if (!demo || !demo.active || demo.stage === "idle" || demo.stage === "anticipation") return;
+    const pose = getShowcasePose();
+    if (!demo || !pose.visible) return;
 
     const label = demo.items[demo.index % demo.items.length];
-    let itemX = vendor.x + vendor.dir * 32;
-    let itemY = vendor.y - 52;
-
-    if (demo.stage === "pull") {
-      itemY = vendor.y - 72;
-    } else if (demo.stage === "show") {
-      itemX = vendor.x + vendor.dir * 12;
-      itemY = vendor.y - 112;
-    } else if (demo.stage === "store") {
-      itemX = vendor.x - vendor.dir * 36;
-      itemY = vendor.y - 52;
-    }
+    const { itemX, itemY } = pose;
 
     ctx.save();
     ctx.fillStyle = "#f7d060";
     ctx.strokeStyle = "#4a2c18";
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.arc(itemX, itemY, 9, 0, Math.PI * 2);
+    ctx.arc(itemX, itemY, 8.5, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
@@ -413,21 +537,22 @@
     ctx.lineTo(itemX + 3, itemY + 1);
     ctx.stroke();
 
-    ctx.font = "bold 12px system-ui, sans-serif";
+    // Compact label right above vendor's shoulder/head
+    ctx.font = "bold 11px system-ui, sans-serif";
     const textW = ctx.measureText(label).width;
-    const pillW = textW + 18;
+    const pillW = textW + 16;
     const pillX = vendor.x - pillW / 2;
-    const pillY = vendor.y - 148;
+    const pillY = vendor.y - 134;
 
-    ctx.fillStyle = "rgba(20, 24, 36, 0.85)";
+    ctx.fillStyle = "rgba(20, 24, 36, 0.86)";
     ctx.beginPath();
-    ctx.roundRect(pillX, pillY, pillW, 22, 6);
+    ctx.roundRect(pillX, pillY, pillW, 20, 6);
     ctx.fill();
 
     ctx.fillStyle = "#ffe066";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(label, vendor.x, pillY + 11);
+    ctx.fillText(label, vendor.x, pillY + 10);
     ctx.restore();
   }
 
@@ -492,7 +617,7 @@
     if (!demo || !demo.active || !demo.activeClues) return;
 
     ctx.save();
-    ctx.font = "bold 11px system-ui, sans-serif";
+    ctx.font = "bold 10.5px system-ui, sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
 
@@ -500,22 +625,22 @@
       const text = demo.activeClues[idx];
       if (!text) return;
 
-      const padX = 10;
+      const padX = 8;
       const boxW = ctx.measureText(text).width + padX * 2;
-      const boxH = 20;
-      const bx = c.x - boxW / 2;
-      const by = c.y - 118 - (idx % 2) * 14;
+      const boxH = 18;
+      const bx = Math.max(6, Math.min(W - boxW - 6, c.x - boxW / 2));
+      const by = c.y - 108 - (idx % 2) * 16;
 
       ctx.fillStyle = "rgba(255, 250, 235, 0.94)";
       ctx.strokeStyle = "#4a2c18";
-      ctx.lineWidth = 1.2;
+      ctx.lineWidth = 1.1;
       ctx.beginPath();
-      ctx.roundRect(bx, by, boxW, boxH, 6);
+      ctx.roundRect(bx, by, boxW, boxH, 5);
       ctx.fill();
       ctx.stroke();
 
       ctx.fillStyle = "#1f1916";
-      ctx.fillText(text, c.x, by + boxH / 2);
+      ctx.fillText(text, bx + boxW / 2, by + boxH / 2);
     });
 
     ctx.restore();
