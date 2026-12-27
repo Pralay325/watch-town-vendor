@@ -24,13 +24,13 @@
     scale: 0.82 + (i % 3) * 0.14
   }));
 
-  // tilt: -1 = 100% left turn/lean, +1 = 100% right turn/lean
+  // yaw: -1 = strong full left turn, +1 = strong full right turn
   const vendor = {
     x: 200,
     y: FLOOR_Y,
     dir: 1,
-    tilt: 1,
-    targetTilt: 1,
+    yaw: 1,
+    targetYaw: 1,
     speed: 2.3,
     stepPhase: 0,
     movingLeft: false,
@@ -53,22 +53,22 @@
   const customers = [
     {
       x: 380, y: FLOOR_Y, minX: 250, maxX: 590,
-      dir: 1, tilt: 1, speed: 0.72, coat: "#c96a4b", hair: "#2b1d14", hairStyle: "short",
+      dir: 1, yaw: 1, speed: 0.72, coat: "#c96a4b", hair: "#2b1d14", hairStyle: "short",
       phase: 0.4, state: "walk", timer: 110, lookTilt: 1
     },
     {
       x: 560, y: FLOOR_Y, minX: 340, maxX: 740,
-      dir: -1, tilt: -1, speed: 0.62, coat: "#4d8a7a", hair: "#1f1f24", hairStyle: "bun",
+      dir: -1, yaw: -1, speed: 0.62, coat: "#4d8a7a", hair: "#1f1f24", hairStyle: "bun",
       phase: 1.7, state: "pause", timer: 70, lookTilt: -1
     },
     {
       x: 730, y: FLOOR_Y, minX: 480, maxX: 900,
-      dir: -1, tilt: -1, speed: 0.8, coat: "#8c6bb1", hair: "#4a3222", hairStyle: "long",
+      dir: -1, yaw: -1, speed: 0.8, coat: "#8c6bb1", hair: "#4a3222", hairStyle: "long",
       phase: 2.9, state: "walk", timer: 95, lookTilt: -1
     },
     {
       x: 890, y: FLOOR_Y, minX: 600, maxX: 955,
-      dir: -1, tilt: -1, speed: 0.58, coat: "#b58938", hair: "#3d3d42", hairStyle: "short",
+      dir: -1, yaw: -1, speed: 0.58, coat: "#b58938", hair: "#3d3d42", hairStyle: "short",
       phase: 4.1, state: "pause", timer: 85, lookTilt: -1
     }
   ];
@@ -77,58 +77,77 @@
     return a + (b - a) * t;
   }
 
-  // Single pair of hands: source bag (right, x=34) -> chest show -> dest bag (left, x=-34)
+  // Single active hand choreographed from right bag -> front display -> left bag
   function getShowcasePose() {
     const demo = window.__vendorDemo;
-    const bagRight = { x: 34, y: -34 };
-    const bagLeft = { x: -34, y: -36 };
+    const bagRight = { x: 34, y: -35 };
+    const bagLeft = { x: -34, y: -35 };
 
     if (!demo || !demo.active || demo.stage === "idle" || demo.stage === "anticipation") {
       return {
-        visible: false,
+        active: false,
+        activeHand: "none",
         itemX: bagRight.x,
         itemY: bagRight.y,
-        rightHand: { x: 22, y: -46, open: 0.25 },
-        leftHand: { x: -22, y: -46, open: 0.25 }
+        handPos: { x: 20, y: -46 },
+        open: 0.2
       };
     }
 
     const cycle = (demo.timer || 0) % 275;
-    let itemX = bagRight.x;
-    let itemY = bagRight.y;
-    let rightHand = { x: bagRight.x, y: bagRight.y, open: 0.15 };
-    let leftHand = { x: bagLeft.x, y: bagLeft.y, open: 0.5 };
 
     if (demo.stage === "pull") {
       const p = Math.min(1, cycle / 50);
-      itemX = lerp(bagRight.x, 16, p);
-      itemY = lerp(bagRight.y, -64, p);
-      rightHand = { x: itemX, y: itemY, open: 0.1 };
-      leftHand = { x: lerp(bagLeft.x, -6, p), y: lerp(bagLeft.y, -58, p), open: 0.55 };
-    } else if (demo.stage === "show") {
-      const showPos = cycle - 50;
-      const bob = Math.sin(showPos * 0.14) * 2.2;
-      if (showPos < 85) {
-        itemX = 10;
-        itemY = -66 + bob;
-        rightHand = { x: 14, y: -65 + bob, open: 0.1 };
-        leftHand = { x: -2, y: -62 + bob, open: 0.55 };
-      } else {
-        const t = Math.min(1, (showPos - 85) / 40);
-        itemX = lerp(10, -12, t);
-        itemY = -66 + Math.sin(t * Math.PI) * 3;
-        leftHand = { x: itemX, y: itemY, open: 0.1 };
-        rightHand = { x: lerp(14, 24, t), y: lerp(-65, -50, t), open: 0.7 };
-      }
-    } else if (demo.stage === "store") {
-      const p = Math.min(1, Math.max(0, (cycle - 215) / 60));
-      itemX = lerp(-12, bagLeft.x, p);
-      itemY = lerp(-66, bagLeft.y, p);
-      leftHand = { x: itemX, y: itemY, open: p > 0.75 ? 0.8 : 0.1 };
-      rightHand = { x: 22, y: -46, open: 0.3 };
+      const hx = lerp(bagRight.x, 16, p);
+      const hy = lerp(bagRight.y, -64, p);
+      return {
+        active: true,
+        activeHand: "right",
+        itemX: hx,
+        itemY: hy,
+        handPos: { x: hx, y: hy },
+        open: 0.1
+      };
     }
 
-    return { visible: true, itemX, itemY, rightHand, leftHand };
+    if (demo.stage === "show") {
+      const showPos = cycle - 50;
+      const bob = Math.sin(showPos * 0.14) * 2.5;
+      if (showPos < 85) {
+        return {
+          active: true,
+          activeHand: "right",
+          itemX: 14,
+          itemY: -66 + bob,
+          handPos: { x: 14, y: -66 + bob },
+          open: 0.1
+        };
+      }
+      const t = Math.min(1, (showPos - 85) / 40);
+      const hx = lerp(14, -14, t);
+      const hy = -66 + Math.sin(t * Math.PI) * 4;
+      return {
+        active: true,
+        activeHand: "left",
+        itemX: hx,
+        itemY: hy,
+        handPos: { x: hx, y: hy },
+        open: 0.1
+      };
+    }
+
+    // store stage: left hand places watch into left bag
+    const p = Math.min(1, Math.max(0, (cycle - 215) / 60));
+    const hx = lerp(-14, bagLeft.x, p);
+    const hy = lerp(-66, bagLeft.y, p);
+    return {
+      active: true,
+      activeHand: "left",
+      itemX: hx,
+      itemY: hy,
+      handPos: { x: hx, y: hy },
+      open: p > 0.75 ? 0.75 : 0.1
+    };
   }
 
   function drawSky() {
@@ -347,15 +366,14 @@
     ctx.fillRect(0, FLOOR_Y, W, 3);
   }
 
-  function drawArticulatedArm(sx, sy, hx, hy, color, openAmount) {
+  function drawSingleArm(sx, sy, hx, hy, color, openAmount) {
     const midX = (sx + hx) * 0.5;
-    const midY = Math.max(sy, hy) + 9;
+    const midY = Math.max(sy, hy) + 10;
 
     ctx.save();
     ctx.strokeStyle = color;
-    ctx.lineWidth = 6;
+    ctx.lineWidth = 6.2;
     ctx.lineCap = "round";
-    ctx.lineJoin = "round";
     ctx.beginPath();
     ctx.moveTo(sx, sy);
     ctx.quadraticCurveTo(midX, midY, hx, hy);
@@ -365,73 +383,76 @@
     ctx.strokeStyle = "#4d2f1d";
     ctx.lineWidth = 1.2;
     ctx.beginPath();
-    ctx.ellipse(hx, hy, 5.8, 4.6, 0, 0, Math.PI * 2);
+    ctx.arc(hx, hy, 5.2, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
-    const sign = hx >= sx ? 1 : -1;
+    const dir = hx >= sx ? 1 : -1;
     for (let i = -1; i <= 1; i++) {
-      const spread = i * (2.4 + openAmount * 2.2);
-      const reach = 4.5 + openAmount * 3.5;
       ctx.beginPath();
-      ctx.moveTo(hx + sign * 3, hy + i * 1.8);
-      ctx.quadraticCurveTo(hx + sign * (reach * 0.7), hy + spread, hx + sign * reach, hy + spread + 1.2);
+      ctx.moveTo(hx + dir * 2, hy + i * 2);
+      ctx.lineTo(hx + dir * (6 + openAmount * 3), hy + i * (3 + openAmount * 2));
       ctx.stroke();
     }
     ctx.restore();
   }
 
-  function drawVendorBody(pose) {
-    const swing = Math.sin(vendor.stepPhase) * 8;
+  function drawVendorBody(pose, yaw) {
+    const swing = Math.sin(vendor.stepPhase) * 9;
     const isMoving = vendor.movingLeft || vendor.movingRight;
+    // Perspective width & depth shift when turning strongly left/right
+    const depthShift = yaw * 14;
 
-    // Back shoulder bag (hanging clearly off the back strap, not inside the hand)
+    // Back shoulder bag (mounted strictly on back strap)
     ctx.strokeStyle = "#4a2c18";
     ctx.lineWidth = 3.2;
     ctx.beginPath();
-    ctx.moveTo(-10, -76);
-    ctx.quadraticCurveTo(-30, -60, -38, -42);
+    ctx.moveTo(-12, -76);
+    ctx.lineTo(-38, -42);
     ctx.stroke();
     ctx.fillStyle = "#5e3418";
-    ctx.fillRect(-48, -43, 22, 27);
+    ctx.fillRect(-49, -43, 22, 27);
 
-    // Legs
+    // Legs with strong directional stride
     ctx.strokeStyle = "#2b2f3a";
-    ctx.lineWidth = 6.5;
+    ctx.lineWidth = 6.6;
     ctx.beginPath();
-    ctx.moveTo(-7, -36);
-    ctx.lineTo(-7 - swing, 0);
-    ctx.moveTo(7, -36);
-    ctx.lineTo(7 + swing, 0);
+    ctx.moveTo(-8, -36);
+    ctx.lineTo(-10 - swing, 0);
+    ctx.moveTo(8, -36);
+    ctx.lineTo(10 + swing, 0);
     ctx.stroke();
 
-    // Kurta torso
+    // Kurta torso (wider 3/4 silhouette when turned)
     ctx.fillStyle = "#d99b38";
-    ctx.fillRect(-16, -78, 32, 44);
+    ctx.beginPath();
+    ctx.roundRect(-19, -78, 38, 44, 6);
+    ctx.fill();
 
-    // Front shoulder bag (hanging on the front strap)
+    // Front shoulder bag (mounted strictly on front strap)
     ctx.strokeStyle = "#3d2211";
     ctx.lineWidth = 3.4;
     ctx.beginPath();
-    ctx.moveTo(10, -76);
-    ctx.quadraticCurveTo(28, -58, 34, -40);
+    ctx.moveTo(12, -76);
+    ctx.lineTo(35, -40);
     ctx.stroke();
     ctx.fillStyle = "#965a2c";
-    ctx.fillRect(23, -41, 24, 29);
+    ctx.fillRect(24, -41, 24, 29);
     ctx.fillStyle = "#e8c266";
-    ctx.fillRect(31, -33, 8, 4.5);
+    ctx.fillRect(32, -33, 8, 4.5);
 
-    // Vendor's own left & right articulated arms (no extra phantom hands)
-    const lh = pose.leftHand;
-    const rh = isMoving && !pose.visible
-      ? { x: 20 + swing * 0.65, y: -48, open: 0.25 }
-      : pose.rightHand;
-
-    drawArticulatedArm(-10, -72, lh.x, lh.y, "#c98b2e", lh.open);
-    drawArticulatedArm(10, -72, rh.x, rh.y, "#d99b38", rh.open);
+    // Single active arm (no phantom/extra arm)
+    if (pose.active) {
+      const sx = pose.activeHand === "left" ? -12 : 12;
+      drawSingleArm(sx, -72, pose.handPos.x, pose.handPos.y, "#d99b38", pose.open);
+    } else {
+      const idleX = isMoving ? 22 + swing * 0.7 : 20;
+      const idleY = isMoving ? -48 : -46;
+      drawSingleArm(12, -72, idleX, idleY, "#d99b38", 0.2);
+    }
 
     // Watch held by the active hand
-    if (pose.visible) {
+    if (pose.active) {
       ctx.fillStyle = "#f7d060";
       ctx.strokeStyle = "#4a2c18";
       ctx.lineWidth = 2;
@@ -450,7 +471,10 @@
       ctx.stroke();
     }
 
-    // Head & turban
+    // Head & turban shifted slightly with yaw
+    ctx.save();
+    ctx.translate(depthShift * 0.22, 0);
+
     ctx.fillStyle = "#f1c29b";
     ctx.beginPath();
     ctx.arc(0, -92, 13, 0, Math.PI * 2);
@@ -474,7 +498,6 @@
     ctx.fillStyle = "#f3d06b";
     ctx.fillRect(-15, -104, 30, 4);
 
-    // Face features
     ctx.fillStyle = "#1f1916";
     ctx.beginPath();
     ctx.arc(2, -94, 1.8, 0, Math.PI * 2);
@@ -509,37 +532,40 @@
     ctx.beginPath();
     ctx.arc(5, -84, 3.2, 0.1 * Math.PI, 0.85 * Math.PI);
     ctx.stroke();
+
+    ctx.restore();
   }
 
   function drawVendor() {
     const pose = getShowcasePose();
-    // Strong 100% left (-1) or right (+1) body turn & lean so it is unmistakable
-    const leanAngle = vendor.tilt * 0.24;
-    const shiftX = vendor.tilt * 10;
+    const yaw = vendor.yaw;
+    // Unmistakable full body turn & lean left/right
+    const leanAngle = yaw * 0.34;
+    const shiftX = yaw * 16;
 
     ctx.save();
     ctx.translate(vendor.x + shiftX, vendor.y);
 
     ctx.fillStyle = "rgba(20, 16, 12, 0.25)";
     ctx.beginPath();
-    ctx.ellipse(-shiftX * 0.6, 1, 42, 4.5, 0, 0, Math.PI * 2);
+    ctx.ellipse(-shiftX * 0.65, 1, 46, 4.5, 0, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.rotate(leanAngle);
-    ctx.scale(vendor.tilt, 1);
+    ctx.scale(yaw >= 0 ? 1 : -1, 1);
 
-    drawVendorBody(pose);
+    drawVendorBody(pose, Math.abs(yaw));
     ctx.restore();
 
     const demo = window.__vendorDemo;
-    if (demo && pose.visible) {
+    if (demo && pose.active) {
       const label = demo.items[demo.index % demo.items.length];
       ctx.save();
       ctx.font = "bold 11px system-ui, sans-serif";
       const textW = ctx.measureText(label).width;
       const pillW = textW + 16;
       const pillX = vendor.x - pillW / 2;
-      const pillY = vendor.y - 138;
+      const pillY = vendor.y - 140;
 
       ctx.fillStyle = "rgba(20, 24, 36, 0.86)";
       ctx.beginPath();
@@ -556,86 +582,78 @@
 
   function drawCustomer(c) {
     const isWalking = c.state === "walk";
-    const legSwing = isWalking ? Math.sin(c.phase) * 6 : 0;
+    const legSwing = isWalking ? Math.sin(c.phase) * 7 : 0;
     const bob = isWalking ? Math.abs(Math.cos(c.phase)) * 1.5 : 0;
-    const tilt = isWalking ? c.dir : (c.lookTilt || c.dir);
-    const armSwing = isWalking ? Math.sin(c.phase) * 7 : 3;
+    const yaw = isWalking ? c.dir : (c.lookTilt || c.dir);
+    const armSwing = isWalking ? Math.sin(c.phase) * 8 : 3;
+    const leanAngle = yaw * 0.28;
+    const shiftX = yaw * 10;
 
     ctx.save();
-    ctx.translate(c.x + tilt * 5, c.y - bob);
-    ctx.rotate(tilt * 0.16);
-    ctx.scale(tilt, 1);
+    ctx.translate(c.x + shiftX, c.y - bob);
+    ctx.rotate(leanAngle);
+    ctx.scale(yaw >= 0 ? 1 : -1, 1);
 
     // Legs
     ctx.strokeStyle = "#242933";
-    ctx.lineWidth = 5;
+    ctx.lineWidth = 5.4;
     ctx.beginPath();
-    ctx.moveTo(-5, -32);
-    ctx.lineTo(-5 - legSwing, 0);
-    ctx.moveTo(5, -32);
-    ctx.lineTo(5 + legSwing, 0);
+    ctx.moveTo(-6, -32);
+    ctx.lineTo(-7 - legSwing, 0);
+    ctx.moveTo(6, -32);
+    ctx.lineTo(7 + legSwing, 0);
     ctx.stroke();
 
-    // Back arm attached to shoulder
-    ctx.strokeStyle = c.coat;
-    ctx.lineWidth = 4.6;
-    ctx.lineCap = "round";
+    // Torso (wider 3/4 turn)
+    ctx.fillStyle = c.coat;
     ctx.beginPath();
-    ctx.moveTo(-8, -63);
-    ctx.quadraticCurveTo(-15, -51, -12 - armSwing * 0.5, -39);
-    ctx.stroke();
-    ctx.fillStyle = "#f0c39d";
-    ctx.beginPath();
-    ctx.arc(-12 - armSwing * 0.5, -38, 3.6, 0, Math.PI * 2);
+    ctx.roundRect(-15, -68, 30, 38, 5);
     ctx.fill();
 
-    // Torso
-    ctx.fillStyle = c.coat;
-    ctx.fillRect(-12, -68, 24, 38);
-
-    // Front arm attached to shoulder (reaches slightly when in crowd)
-    const reachBoost = window.__vendorDemo && window.__vendorDemo.active && !isWalking ? 8 : 0;
+    // Single attached arm
+    const reachBoost = window.__vendorDemo && window.__vendorDemo.active && !isWalking ? 9 : 0;
     ctx.strokeStyle = c.coat;
-    ctx.lineWidth = 5;
+    ctx.lineWidth = 5.2;
+    ctx.lineCap = "round";
     ctx.beginPath();
-    ctx.moveTo(9, -63);
-    ctx.quadraticCurveTo(17 + reachBoost * 0.5, -52, 13 + armSwing * 0.5 + reachBoost, -41);
+    ctx.moveTo(11, -62);
+    ctx.quadraticCurveTo(18 + reachBoost * 0.5, -51, 14 + armSwing * 0.5 + reachBoost, -40);
     ctx.stroke();
     ctx.fillStyle = "#f0c39d";
     ctx.beginPath();
-    ctx.arc(13 + armSwing * 0.5 + reachBoost, -40, 3.8, 0, Math.PI * 2);
+    ctx.arc(14 + armSwing * 0.5 + reachBoost, -39, 3.8, 0, Math.PI * 2);
     ctx.fill();
 
     // Head & hair
     ctx.fillStyle = "#f0c39d";
     ctx.beginPath();
-    ctx.arc(0, -80, 11, 0, Math.PI * 2);
+    ctx.arc(2, -80, 11, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.fillStyle = c.hair;
     ctx.beginPath();
-    ctx.arc(0, -84, 11.2, Math.PI, 0);
+    ctx.arc(2, -84, 11.2, Math.PI, 0);
     ctx.fill();
     if (c.hairStyle === "bun") {
       ctx.beginPath();
-      ctx.arc(-11, -84, 5, 0, Math.PI * 2);
+      ctx.arc(-9, -84, 5, 0, Math.PI * 2);
       ctx.fill();
     } else if (c.hairStyle === "long") {
-      ctx.fillRect(-11, -85, 7, 17);
+      ctx.fillRect(-9, -85, 7, 17);
     } else {
-      ctx.fillRect(-11, -85, 5, 7);
+      ctx.fillRect(-9, -85, 5, 7);
     }
 
     ctx.fillStyle = "#1b1817";
     ctx.beginPath();
-    ctx.arc(2, -81, 1.5, 0, Math.PI * 2);
-    ctx.arc(7, -81, 1.5, 0, Math.PI * 2);
+    ctx.arc(4, -81, 1.5, 0, Math.PI * 2);
+    ctx.arc(9, -81, 1.5, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.strokeStyle = "#7a3b2e";
     ctx.lineWidth = 1.2;
     ctx.beginPath();
-    ctx.arc(4.5, -76, 2.8, 0.1 * Math.PI, 0.85 * Math.PI);
+    ctx.arc(6.5, -76, 2.8, 0.1 * Math.PI, 0.85 * Math.PI);
     ctx.stroke();
 
     ctx.restore();
@@ -694,28 +712,28 @@
     let moved = false;
     if (vendor.movingLeft) {
       vendor.dir = -1;
-      vendor.targetTilt = -1;
+      vendor.targetYaw = -1;
       vendor.x = Math.max(52, vendor.x - vendor.speed);
       moved = true;
     }
     if (vendor.movingRight) {
       vendor.dir = 1;
-      vendor.targetTilt = 1;
+      vendor.targetYaw = 1;
       vendor.x = Math.min(W - 52, vendor.x + vendor.speed);
       moved = true;
     }
 
-    const diffTilt = vendor.targetTilt - vendor.tilt;
-    if (Math.abs(diffTilt) < 0.02) {
-      vendor.tilt = vendor.targetTilt;
+    const diffYaw = vendor.targetYaw - vendor.yaw;
+    if (Math.abs(diffYaw) < 0.02) {
+      vendor.yaw = vendor.targetYaw;
     } else {
-      vendor.tilt += diffTilt * 0.32;
+      vendor.yaw += diffYaw * 0.34;
     }
     vendor.stepPhase = moved ? vendor.stepPhase + 0.26 : 0;
 
     const demo = window.__vendorDemo;
     const slots = [-125, -68, 68, 125];
-    const watchX = vendor.x + vendor.tilt * 12;
+    const watchX = vendor.x + vendor.yaw * 12;
 
     customers.forEach((c, idx) => {
       if (demo && demo.active) {
@@ -724,14 +742,14 @@
         if (Math.abs(diff) > 4) {
           c.state = "walk";
           c.dir = diff > 0 ? 1 : -1;
-          c.tilt = c.dir;
+          c.yaw = c.dir;
           c.x += c.dir * Math.min(c.speed * 1.8, Math.abs(diff));
           c.phase += 0.18;
         } else {
           c.state = "pause";
           const lookX = demo.gazeTarget === "vendor" ? vendor.x : watchX;
           c.lookTilt = lookX < c.x ? -1 : 1;
-          c.tilt = c.lookTilt;
+          c.yaw = c.lookTilt;
         }
         return;
       }
@@ -739,31 +757,31 @@
       c.timer -= 1;
       if (c.state === "walk") {
         c.x += c.dir * c.speed;
-        c.tilt = c.dir;
+        c.yaw = c.dir;
         c.phase += 0.16;
 
         if (Math.abs(c.x - vendor.x) < 120 && c.timer <= 0) {
           c.state = "pause";
           c.timer = 65 + Math.floor(Math.random() * 55);
           c.lookTilt = vendor.x < c.x ? -1 : 1;
-          c.tilt = c.lookTilt;
+          c.yaw = c.lookTilt;
         } else if (c.x <= c.minX || c.x >= c.maxX) {
           c.dir *= -1;
           c.x = Math.max(c.minX, Math.min(c.maxX, c.x));
           c.state = "pause";
           c.timer = 45;
           c.lookTilt = c.dir;
-          c.tilt = c.dir;
+          c.yaw = c.dir;
         } else if (c.timer <= 0) {
           c.state = "pause";
           c.timer = 55 + Math.floor(Math.random() * 60);
           c.lookTilt = Math.random() < 0.5 ? -1 : 1;
-          c.tilt = c.lookTilt;
+          c.yaw = c.lookTilt;
         }
       } else {
         if (c.timer === 30) {
           c.lookTilt *= -1;
-          c.tilt = c.lookTilt;
+          c.yaw = c.lookTilt;
         }
         if (c.timer <= 0) {
           c.state = "walk";
@@ -771,7 +789,7 @@
           if (Math.random() < 0.45) {
             c.dir = vendor.x < c.x && Math.random() < 0.6 ? -1 : c.dir * -1;
           }
-          c.tilt = c.dir;
+          c.yaw = c.dir;
         }
       }
     });
