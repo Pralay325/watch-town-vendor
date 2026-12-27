@@ -24,7 +24,6 @@
     scale: 0.82 + (i % 3) * 0.14
   }));
 
-  // yaw: -1 = strong full left turn, +1 = strong full right turn
   const vendor = {
     x: 200,
     y: FLOOR_Y,
@@ -77,8 +76,6 @@
     return a + (b - a) * t;
   }
 
-  // When crowd arrives: vendor holds BOTH bags in one hand (left),
-  // and pulls watches alternately from Bag 1 and Bag 2 with the right hand.
   function getShowcasePose() {
     const demo = window.__vendorDemo;
     const isCrowd = !!(demo && demo.active);
@@ -90,16 +87,14 @@
         activeBagIdx: 0,
         itemX: 0,
         itemY: 0,
-        leftHand: { x: -18, y: -48, open: 0.2 },
-        rightHand: { x: 20, y: -46, open: 0.2 }
+        leftHand: { x: -24, y: -46, open: 0.2 },
+        rightHand: { x: 24, y: -46, open: 0.2 }
       };
     }
 
-    // Both bags held together by the vendor's left hand on the front side
     const leftHoldPos = { x: 14, y: -46, open: 0.15 };
-    const bag1Mouth = { x: 8, y: -40 };   // dark brown bag
-    const bag2Mouth = { x: 26, y: -38 };  // light brown bag
-
+    const bag1Mouth = { x: 8, y: -40 };
+    const bag2Mouth = { x: 26, y: -38 };
     const activeBagIdx = (demo.index || 0) % 2;
     const srcBag = activeBagIdx === 0 ? bag1Mouth : bag2Mouth;
     const cycle = (demo.timer || 0) % 275;
@@ -145,7 +140,6 @@
       };
     }
 
-    // store stage: put watch back into the same bag it came from
     const p = Math.min(1, Math.max(0, (cycle - 215) / 60));
     const hx = lerp(24, srcBag.x, p);
     const hy = lerp(-76, srcBag.y, p);
@@ -376,14 +370,13 @@
     ctx.fillRect(0, FLOOR_Y, W, 3);
   }
 
-  // Thicker, clearer arms and hands
   function drawThickArm(sx, sy, hx, hy, color, openAmount) {
     const midX = (sx + hx) * 0.5;
     const midY = Math.max(sy, hy) + 10;
 
     ctx.save();
     ctx.strokeStyle = color;
-    ctx.lineWidth = 9;
+    ctx.lineWidth = 11.5;
     ctx.lineCap = "round";
     ctx.beginPath();
     ctx.moveTo(sx, sy);
@@ -392,17 +385,17 @@
 
     ctx.fillStyle = "#f1c29b";
     ctx.strokeStyle = "#4d2f1d";
-    ctx.lineWidth = 1.3;
+    ctx.lineWidth = 1.4;
     ctx.beginPath();
-    ctx.arc(hx, hy, 6.2, 0, Math.PI * 2);
+    ctx.arc(hx, hy, 7.2, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
     const dir = hx >= sx ? 1 : -1;
     for (let i = -1; i <= 1; i++) {
       ctx.beginPath();
-      ctx.moveTo(hx + dir * 2.5, hy + i * 2.2);
-      ctx.lineTo(hx + dir * (6.5 + openAmount * 3.5), hy + i * (3.2 + openAmount * 2));
+      ctx.moveTo(hx + dir * 2.8, hy + i * 2.4);
+      ctx.lineTo(hx + dir * (7.2 + openAmount * 3.5), hy + i * (3.6 + openAmount * 2));
       ctx.stroke();
     }
     ctx.restore();
@@ -415,7 +408,7 @@
 
     // Legs
     ctx.strokeStyle = "#2b2f3a";
-    ctx.lineWidth = 7;
+    ctx.lineWidth = 7.5;
     ctx.beginPath();
     ctx.moveTo(-8, -36);
     ctx.lineTo(-10 - swing, 0);
@@ -424,7 +417,6 @@
     ctx.stroke();
 
     if (!pose.holdingBothBags) {
-      // Normal walking mode: bags slung on shoulders
       ctx.strokeStyle = "#4a2c18";
       ctx.lineWidth = 3.2;
       ctx.beginPath();
@@ -435,11 +427,14 @@
       ctx.fillRect(-49, -43, 22, 27);
     }
 
-    // Kurta torso
+    // Stronger, broader kurta torso
     ctx.fillStyle = "#d99b38";
+    ctx.strokeStyle = "#6e4714";
+    ctx.lineWidth = 1.4;
     ctx.beginPath();
-    ctx.roundRect(-19, -78, 38, 44, 6);
+    ctx.roundRect(-22, -80, 44, 46, 7);
     ctx.fill();
+    ctx.stroke();
 
     if (!pose.holdingBothBags) {
       ctx.strokeStyle = "#3d2211";
@@ -453,14 +448,13 @@
       ctx.fillStyle = "#e8c266";
       ctx.fillRect(32, -33, 8, 4.5);
 
-      const idleX = isMoving ? 22 + swing * 0.7 : 20;
-      const idleY = isMoving ? -48 : -46;
-      drawThickArm(12, -72, idleX, idleY, "#d99b38", 0.2);
+      const idleLeftX = isMoving ? -24 - swing * 0.5 : -24;
+      const idleRightX = isMoving ? 24 + swing * 0.7 : 23;
+      drawThickArm(-14, -72, idleLeftX, -46, "#c98b2e", 0.2);
+      drawThickArm(14, -72, idleRightX, -46, "#d99b38", 0.2);
     } else {
-      // Crowd mode: BOTH bags held together in the vendor's left hand
-      drawThickArm(-12, -72, pose.leftHand.x, pose.leftHand.y, "#c98b2e", pose.leftHand.open);
+      drawThickArm(-14, -72, pose.leftHand.x, pose.leftHand.y, "#c98b2e", pose.leftHand.open);
 
-      // Bag 1 (dark brown) hanging from left hand
       ctx.strokeStyle = "#3b2110";
       ctx.lineWidth = 2.6;
       ctx.beginPath();
@@ -470,7 +464,6 @@
       ctx.fillStyle = "#5e3418";
       ctx.fillRect(-2, -40, 20, 26);
 
-      // Bag 2 (light brown) hanging beside Bag 1 from the same hand
       ctx.strokeStyle = "#5c3417";
       ctx.lineWidth = 2.6;
       ctx.beginPath();
@@ -482,8 +475,7 @@
       ctx.fillStyle = "#e8c266";
       ctx.fillRect(22, -30, 8, 4);
 
-      // Right hand pulls watch alternately from Bag 1 and Bag 2
-      drawThickArm(12, -72, pose.rightHand.x, pose.rightHand.y, "#d99b38", pose.rightHand.open);
+      drawThickArm(14, -72, pose.rightHand.x, pose.rightHand.y, "#d99b38", pose.rightHand.open);
 
       if (pose.showWatch) {
         ctx.fillStyle = "#f7d060";
@@ -573,7 +565,6 @@
   function drawVendor() {
     const pose = getShowcasePose();
     const yaw = vendor.yaw;
-    // Vendor leans naturally under the weight of the two bags
     const leanAngle = pose.holdingBothBags ? yaw * 0.12 : yaw * 0.28;
     const shiftX = pose.holdingBothBags ? yaw * 6 : yaw * 14;
 
@@ -621,7 +612,6 @@
     const bob = isWalking ? Math.abs(Math.cos(c.phase)) * 1.5 : 0;
     const yaw = isWalking ? c.dir : (c.lookTilt || c.dir);
     const armSwing = isWalking ? Math.sin(c.phase) * 8 : 2;
-    // Customers stay upright (no heavy bag lean)
     const leanAngle = yaw * 0.04;
     const shiftX = yaw * 3;
 
@@ -632,7 +622,7 @@
 
     // Legs
     ctx.strokeStyle = "#242933";
-    ctx.lineWidth = 6;
+    ctx.lineWidth = 6.2;
     ctx.beginPath();
     ctx.moveTo(-6, -32);
     ctx.lineTo(-7 - legSwing, 0);
@@ -640,26 +630,45 @@
     ctx.lineTo(7 + legSwing, 0);
     ctx.stroke();
 
-    // Torso
-    ctx.fillStyle = c.coat;
-    ctx.beginPath();
-    ctx.roundRect(-15, -68, 30, 38, 5);
-    ctx.fill();
-
-    // Thicker attached arm
-    const reachBoost = window.__vendorDemo && window.__vendorDemo.active && !isWalking ? 8 : 0;
+    // Back arm (clearly visible)
     ctx.strokeStyle = c.coat;
-    ctx.lineWidth = 8.2;
+    ctx.lineWidth = 9.2;
     ctx.lineCap = "round";
     ctx.beginPath();
-    ctx.moveTo(10, -61);
-    ctx.quadraticCurveTo(18 + reachBoost * 0.5, -50, 14 + armSwing * 0.5 + reachBoost, -39);
+    ctx.moveTo(-10, -61);
+    ctx.quadraticCurveTo(-18, -50, -15 - armSwing * 0.45, -39);
     ctx.stroke();
     ctx.fillStyle = "#f0c39d";
     ctx.strokeStyle = "#4d2f1d";
     ctx.lineWidth = 1.1;
     ctx.beginPath();
-    ctx.arc(14 + armSwing * 0.5 + reachBoost, -38, 5.2, 0, Math.PI * 2);
+    ctx.arc(-15 - armSwing * 0.45, -38, 5.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Torso
+    ctx.fillStyle = c.coat;
+    ctx.strokeStyle = "rgba(25, 25, 30, 0.35)";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.roundRect(-16, -69, 32, 39, 5);
+    ctx.fill();
+    ctx.stroke();
+
+    // Front arm
+    const reachBoost = window.__vendorDemo && window.__vendorDemo.active && !isWalking ? 8 : 0;
+    ctx.strokeStyle = c.coat;
+    ctx.lineWidth = 9.8;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(11, -61);
+    ctx.quadraticCurveTo(19 + reachBoost * 0.5, -50, 15 + armSwing * 0.5 + reachBoost, -39);
+    ctx.stroke();
+    ctx.fillStyle = "#f0c39d";
+    ctx.strokeStyle = "#4d2f1d";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.arc(15 + armSwing * 0.5 + reachBoost, -38, 5.8, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
